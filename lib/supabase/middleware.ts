@@ -48,7 +48,7 @@ export async function updateSession(request: NextRequest) {
   // Already signed in: skip the sign-in form. (The home page stays viewable; it links to the app.)
   if (user && path === "/login") {
     const url = request.nextUrl.clone();
-    url.pathname = "/field";
+    url.pathname = "/home";
     url.search = "";
     return NextResponse.redirect(url);
   }

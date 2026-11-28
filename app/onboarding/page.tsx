@@ -76,7 +76,7 @@ export default function Onboarding() {
     (async () => {
       const { data: accepted } = await sb.rpc("accept_pending_invites");
       const { count } = await sb.from("property_members").select("id", { count: "exact", head: true });
-      if ((accepted ?? 0) > 0) router.replace("/field");
+      if ((accepted ?? 0) > 0) router.replace("/home");
       else setHasOthers((count ?? 0) > 0);
     })();
   }, [sb, router]);
@@ -162,7 +162,7 @@ export default function Onboarding() {
             Create property <Icon name="arrow_forward" />
           </button>
           {hasOthers && (
-            <Link href="/field" className="btn-ghost w-full">
+            <Link href="/home" className="btn-ghost w-full">
               Cancel
             </Link>
           )}
@@ -229,7 +229,7 @@ export default function Onboarding() {
           <p className="text-xs text-bark">
             Invitees just sign in at this site with that email — they&apos;ll be added to your property automatically.
           </p>
-          <button className="btn-primary w-full" onClick={() => router.replace("/field")}>
+          <button className="btn-primary w-full" onClick={() => router.replace("/home")}>
             <Icon name="check_circle" /> Ready to hunt
           </button>
         </div>

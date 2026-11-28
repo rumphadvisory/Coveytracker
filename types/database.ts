@@ -19,6 +19,16 @@ type Table<Row, Required extends keyof Row, Generated extends keyof Row = never>
   Relationships: [];
 };
 
+/** A property's confirmed quail season (properties.hunting_season). */
+export type HuntingSeason = {
+  season: string; // "2026-2027"
+  state: string | null; // "GA"
+  type: "wild" | "preserve";
+  start: string; // YYYY-MM-DD
+  end: string;
+  confirmedAt?: string;
+};
+
 export type PropertyRow = {
   id: string;
   name: string;
@@ -26,6 +36,8 @@ export type PropertyRow = {
   lng: number | null;
   /** Parcels making up the property (null until outlined). */
   boundary: BoundaryShape[] | null;
+  /** Confirmed quail season (null until set; absent before the migration runs). */
+  hunting_season?: HuntingSeason | null;
   owner_id: string;
   created_at: string;
 }

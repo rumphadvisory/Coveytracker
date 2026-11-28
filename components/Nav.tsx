@@ -8,10 +8,11 @@ import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
 
 export const NAV_ITEMS = [
+  { href: "/home", label: "Home", icon: "home", primary: true },
   { href: "/field", label: "Field", icon: "my_location", primary: true },
   { href: "/scout", label: "Scout", icon: "explore", primary: true },
   { href: "/log", label: "Log Hunt", icon: "edit_note" },
-  { href: "/hunts", label: "Hunts", icon: "list_alt", primary: true },
+  { href: "/hunts", label: "Hunts", icon: "list_alt" },
   { href: "/map", label: "Map", icon: "map", primary: true },
   { href: "/weather", label: "Weather", icon: "partly_cloudy_day" },
   { href: "/dogs", label: "Dogs", icon: "pets" },
@@ -30,7 +31,7 @@ function isActive(path: string, href: string) {
 
 export default function Nav() {
   const path = usePathname();
-  const { property, memberships, switchProperty } = useProperty();
+  const { property, memberships, switchProperty, defaultPropertyId, setDefaultProperty } = useProperty();
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => setMoreOpen(false), [path]);
@@ -41,12 +42,13 @@ export default function Nav() {
     <>
       <header className="sticky top-0 z-[1000] border-b print:hidden border-line bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2">
-          <Link href="/field" className="flex shrink-0 items-center gap-2">
+          <Link href="/home" className="flex shrink-0 items-center gap-2">
             <Image src="/logo-mark.png" alt="CoveyTracker" width={48} height={48} className="h-12 w-12" />
             <span className="hidden font-display text-lg sm:inline">CoveyTracker</span>
           </Link>
-          <div className="ml-auto min-w-0">
+          <div className="ml-auto flex min-w-0 items-center gap-1">
             {memberships.length > 1 ? (
+              <>
               <select
                 aria-label="Property"
                 className="input max-w-[220px] truncate py-1.5 text-sm"
@@ -59,6 +61,16 @@ export default function Nav() {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                className="shrink-0 p-1 text-bark"
+                aria-label={defaultPropertyId === property.id ? `${property.name} is your default property` : `Open ${property.name} by default`}
+                title={defaultPropertyId === property.id ? "Default property (tap to clear)" : "Make this my default property"}
+                onClick={() => setDefaultProperty(defaultPropertyId === property.id ? null : property.id)}
+              >
+                <Icon name="star" fill={defaultPropertyId === property.id} className={defaultPropertyId === property.id ? "text-covey" : ""} />
+              </button>
+              </>
             ) : (
               <span className="block truncate text-sm font-semibold text-bark">{property.name}</span>
             )}

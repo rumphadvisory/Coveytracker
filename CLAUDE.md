@@ -14,7 +14,7 @@ Quail plantation hunting management SaaS. GPS covey mapping, dog performance ana
 app/
   layout.tsx            # Root layout, fonts (Libre Baskerville / DM Sans), Material Symbols
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
-  login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /field)
+  login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
   demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 8 steps ending in season decisions
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
   auth/callback/        # Magic link + token_hash exchange
@@ -22,6 +22,7 @@ app/
   onboarding/page.tsx   # Create property → courses/dogs → invite team
   (app)/
     layout.tsx          # PropertyProvider + Nav (auth required)
+    home/page.tsx       # Landing: season countdown, Up next actions, conditions + 7-day scenting forecast, season to date, calendar
     field/page.tsx      # Field Mode (GPS marking)
     scout/page.tsx      # Scout: coveys + habitat notes with no hunt/dog/course; Map; Plan (development plan)
     log/page.tsx        # Hunt logger wizard (?from=field pre-fills from the field session)
@@ -66,10 +67,13 @@ lib/
   tracks.ts             # Garmin/GPX dog tracks: parse, trim to hunt date, thin, stats, match dog, position at time
   scouting.ts           # Scout categories, covey hotspots, unscouted share, development plan + plain-text copy
   report.ts             # Report windows, KPIs vs last year, courses/harvest/dogs/population, outlook, YOY + text/CSV
+  regulations.ts        # Quail seasons by state (hand-maintained, sourced; re-check each season), state from location, suggestions
+  stateShapes.ts        # Simplified state outlines (us-atlas, public domain) for stateAt()
+  home.ts               # Season status, management calendar, next actions for Home
   insights.ts           # Season → management decisions (best course, harvest pressure, trend, reproduction, dogs, hunt quality)
   demoData.ts           # Seeded sample plantation for /demo
 public/sw.js            # Service worker: network-first pages, cache-first static assets/fonts, saved USGS tiles
-public/manifest.json    # PWA manifest (start_url /field) + icon-*.png
+public/manifest.json    # PWA manifest (start_url /home) + icon-*.png
 types/database.ts       # DB types (hand-maintained; keep as `type`, not `interface`)
 supabase/migrations/    # SQL schema, triggers, RPCs, RLS
 tests/                  # node:test unit tests for lib/ logic
@@ -118,6 +122,11 @@ tests/                  # node:test unit tests for lib/ logic
   handler (log hunts, marks, counts; may delete only their own unattached marks).
 - Records belong to the property, not the person. `transfer_ownership(p_property, p_new_owner)` RPC makes
   another member the owner (caller becomes manager, properties.owner_id updated); non-owners can leave.
+- Season dates: `properties.hunting_season` jsonb `{ season, state, type: wild|preserve, start, end, confirmedAt }`,
+  suggested from `lib/regulations.ts` (agency sources, "official" vs "verify") and confirmed by a manager. Unconfirmed →
+  suggested/default dates are used. Update the STATES table before each season (check each agency's page).
+- Default property: per device (`coveytracker:default-property`, survives sign-out); the property switched to stays for
+  the open session (sessionStorage). Home is the landing page; Field stays one tap away.
 - Print: app chrome (Nav header/bottom bar, QueueSync strip) is `print:hidden`; reports print cleanly to PDF.
 
 ## Commands

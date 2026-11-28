@@ -158,3 +158,81 @@ export function pressureNote(inHg: number): { level: "high" | "normal" | "low"; 
   if (inHg >= 29.8) return { level: "normal", text: "Normal pressure — typical covey activity expected." };
   return { level: "low", text: "Low pressure — birds may be less active; expect fewer coveys per hour." };
 }
+
+// ---- 7-day hunting forecast -------------------------------------------------------------------
+
+export interface DayForecast {
+  date: string; // YYYY-MM-DD (property's local time)
+  /** Average of the 7–10 am hours, when most hunts start. */
+  morning: { temperature: number; humidity: number; dewPoint: number; windSpeed: number };
+  scent: ScentScore;
+  rainChance: number; // max % over the morning
+  high: number;
+  low: number;
+  description: string;
+}
+
+export function buildForecastUrl(lat: number, lng: number): string {
+  const params = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lng),
+    hourly: "temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m,precipitation_probability,weather_code",
+    daily: "temperature_2m_max,temperature_2m_min,weather_code",
+    forecast_days: "7",
+    temperature_unit: "fahrenheit",
+    wind_speed_unit: "mph",
+    timezone: "auto",
+  });
+  return `https://api.open-meteo.com/v1/forecast?${params}`;
+}
+
+interface ForecastResponse {
+  hourly: {
+    time: string[];
+    temperature_2m: number[];
+    relative_humidity_2m: number[];
+    dew_point_2m: number[];
+    wind_speed_10m: number[];
+    precipitation_probability?: (number | null)[];
+  };
+  daily: { time: string[]; temperature_2m_max: number[]; temperature_2m_min: number[]; weather_code: number[] };
+}
+
+export function parseForecast(json: ForecastResponse): DayForecast[] {
+  const h = json.hourly;
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  return json.daily.time.map((date, i) => {
+    const idx = h.time.map((t, j) => [t, j] as const).filter(([t]) => t.startsWith(date) && +t.slice(11, 13) >= 7 && +t.slice(11, 13) <= 10).map(([, j]) => j);
+    const pick = (arr: number[]) => (idx.length ? avg(idx.map((j) => arr[j])) : NaN);
+    const morning = {
+      temperature: Math.round(pick(h.temperature_2m)),
+      humidity: Math.round(pick(h.relative_humidity_2m)),
+      dewPoint: Math.round(pick(h.dew_point_2m)),
+      windSpeed: Math.round(pick(h.wind_speed_10m)),
+    };
+    return {
+      date,
+      morning,
+      scent: scentingScore(morning),
+      rainChance: Math.max(0, ...idx.map((j) => h.precipitation_probability?.[j] ?? 0)),
+      high: Math.round(json.daily.temperature_2m_max[i]),
+      low: Math.round(json.daily.temperature_2m_min[i]),
+      description: describeWeatherCode(json.daily.weather_code[i]),
+    };
+  });
+}
+
+export async function fetchForecast(lat: number, lng: number): Promise<DayForecast[]> {
+  const res = await fetch(buildForecastUrl(lat, lng));
+  if (!res.ok) throw new Error(`Forecast request failed (${res.status})`);
+  return parseForecast(await res.json());
+}
+
+/** Best upcoming hunting mornings: good scenting, little rain. */
+export function bestMornings(days: DayForecast[], count = 2): DayForecast[] {
+  return [...days]
+    .filter((d) => d.rainChance < 50)
+    .sort((a, b) => b.scent.score - a.scent.score || a.rainChance - b.rainChance)
+    .slice(0, count)
+    .filter((d) => d.scent.score >= 6);
+}
