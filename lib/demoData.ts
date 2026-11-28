@@ -4,7 +4,7 @@
 import { totalAcres } from "./geo.ts";
 import { currentSeason } from "./seasons.ts";
 import type { BoundaryShape, CoveyCountRow, CourseRow, DogRow, GpsMarkRow, HuntWithRuns, LngLat, PropertyRow } from "@/types/database";
-import type { Conditions } from "./weather";
+import { scentingScore, type Conditions, type DayForecast } from "./weather.ts";
 
 /** Small deterministic PRNG (mulberry32). */
 function rng(seed: number) {
@@ -51,6 +51,9 @@ export interface DemoData {
   tract: BoundaryShape;
   scoutCoveys: GpsMarkRow[];
   scoutNotes: GpsMarkRow[];
+  /** "Today" for the tour's Home and Report steps: mid-season, so there's a season to show. */
+  today: string;
+  forecast: DayForecast[];
   season: string;
   lastSeason: string;
 }
@@ -242,5 +245,24 @@ export function buildDemo(): DemoData {
     dog_id: null, course_id: null, season, timestamp: `${scoutDay}${3 + (i % 3)}T10:2${i}:00`, notes, created_by: "demo",
   }));
 
-  return { property, courses, dogs, hunts, marks, counts, conditions, tract: TRACT, scoutCoveys, scoutNotes, season, lastSeason };
+  const seasonDates = hunts.filter((h) => h.season === season).map((h) => h.date).sort();
+  const today = seasonDates[Math.floor(seasonDates.length * 0.7)] ?? `${startYear}-12-15`;
+  // A plausible week: two cool, damp, calm mornings (good scenting), one wet day, the rest middling.
+  const looks: [number, number, number, number, number, string][] = [
+    [62, 48, 42, 12, 10, "Partly Cloudy"], // Good
+    [41, 82, 36, 4, 5, "Mainly Clear"], // Excellent
+    [58, 92, 55, 15, 80, "Rain"], // wet
+    [74, 38, 38, 17, 10, "Clear"], // Fair
+    [39, 85, 35, 3, 5, "Foggy"], // Excellent
+    [80, 30, 45, 19, 20, "Overcast"], // Poor
+    [66, 55, 44, 10, 10, "Partly Cloudy"], // Good
+  ];
+  const forecast: DayForecast[] = looks.map(([t, h, dp, w, rain, description], i) => {
+    const day = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)) + i);
+    const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    const morning = { temperature: t, humidity: h, dewPoint: dp, windSpeed: w };
+    return { date, morning, scent: scentingScore(morning), rainChance: rain, high: t + 14, low: t - 6, description };
+  });
+
+  return { property, courses, dogs, hunts, marks, counts, conditions, tract: TRACT, scoutCoveys, scoutNotes, today, forecast, season, lastSeason };
 }

@@ -149,7 +149,9 @@ export default function Onboarding() {
         <Image src="/logo-mark.png" alt="" width={48} height={48} className="h-12 w-12" />
         <div>
           <h1 className="h-page">Set up your property</h1>
-          <p className="text-sm text-bark">Step {steps.indexOf(step) + 1} of 3</p>
+          <p className="text-sm text-bark">
+            Step {steps.indexOf(step) + 1} of 3 · {step === "property" ? "The property" : step === "roster" ? "Courses and dogs" : "Your team"}
+          </p>
         </div>
       </div>
 
@@ -157,6 +159,11 @@ export default function Onboarding() {
 
       {step === "property" && (
         <form onSubmit={createProperty} className="card space-y-4">
+          <p className="text-sm text-bark">
+            Give the property a name and set its location. The easiest way: stand on the property and tap{" "}
+            <strong>Use my current location</strong>, or paste coordinates from Google Maps. The location centers your
+            maps and weather and tells the app which state&apos;s season applies.
+          </p>
           <PropertyFields values={values} onChange={setValues} />
           <button className="btn-primary w-full" disabled={busy || !values.name.trim()}>
             Create property <Icon name="arrow_forward" />
@@ -171,6 +178,11 @@ export default function Onboarding() {
 
       {step === "roster" && (
         <div className="card space-y-4">
+          <p className="text-sm text-bark">
+            <strong>Courses</strong> are the areas you hunt (for example Big Woods or Pond Field). Type a name and tap{" "}
+            <strong>+</strong>. You&apos;ll draw them on the map later. <strong>Dogs</strong> are just names for now.
+            No courses yet? Skip this and use <strong>Scout</strong> to find where the coveys are first.
+          </p>
           <QuickList
             label="Courses"
             placeholder="e.g. Big Woods"
@@ -185,7 +197,7 @@ export default function Onboarding() {
             onAdd={(v) => setDogs((l) => [...l, v])}
             onRemove={(i) => setDogs((l) => l.filter((_, j) => j !== i))}
           />
-          <p className="text-xs text-bark">You can add more later in Manage.</p>
+          <p className="text-xs text-bark">You can add, rename or retire courses and dogs any time in Manage.</p>
           <button className="btn-primary w-full" onClick={saveRoster} disabled={busy}>
             {courses.length || dogs.length ? "Save & continue" : "Skip for now"} <Icon name="arrow_forward" />
           </button>
@@ -194,6 +206,10 @@ export default function Onboarding() {
 
       {step === "team" && (
         <div className="card space-y-4">
+          <p className="text-sm text-bark">
+            Invite the people who hunt or manage the property. <strong>Handlers</strong> (dog men, guides) log hunts, marks
+            and counts. <strong>Managers</strong> can also set up dogs, courses and season dates. You can do this later too.
+          </p>
           <form onSubmit={sendInvite} className="space-y-2">
             <span className="label">Invite your team</span>
             <input
@@ -230,8 +246,11 @@ export default function Onboarding() {
             Invitees just sign in at this site with that email — they&apos;ll be added to your property automatically.
           </p>
           <button className="btn-primary w-full" onClick={() => router.replace("/home")}>
-            <Icon name="check_circle" /> Ready to hunt
+            <Icon name="check_circle" /> {invited.length ? "Done: go to Home" : "Skip for now: go to Home"}
           </button>
+          <p className="text-center text-xs text-bark">
+            Home has a short checklist for the rest: outlining the property and courses, season dates and offline maps.
+          </p>
         </div>
       )}
     </main>

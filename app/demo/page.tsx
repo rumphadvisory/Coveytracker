@@ -18,6 +18,8 @@ import { advisorRanking, countSummary, courseStats, dogStats, fmtPct, fmtRate, r
 import { pressureNote } from "@/lib/weather";
 import { seasonInsights, type Insight, type InsightTopic } from "@/lib/insights";
 import { buildReport, change, formatKpi, formatWindow } from "@/lib/report";
+import { calendarNow, nextActions, seasonStatus } from "@/lib/home";
+import { effectiveSeason, stateAt, stateName } from "@/lib/regulations";
 import { NOTE_CATEGORIES, isNoteCategory, scoutTitle, scoutingPlan } from "@/lib/scouting";
 import type { ExtraPoint } from "@/components/MapView";
 import type { GpsMarkRow } from "@/types/database";
@@ -27,7 +29,7 @@ const MapView = dynamic(() => import("@/components/MapView"), {
   loading: () => <div className="h-full w-full animate-pulse rounded-2xl bg-sand-dark" />,
 });
 
-type StepId = "field" | "map" | "scout" | "dogs" | "courses" | "harvest" | "weather" | "seasons" | "report" | "insights";
+type StepId = "home" | "field" | "map" | "scout" | "dogs" | "courses" | "harvest" | "weather" | "seasons" | "report" | "insights";
 
 interface Step {
   id: StepId;
@@ -44,6 +46,18 @@ interface Step {
 
 const STEPS: Step[] = [
   {
+    id: "home",
+    icon: "home",
+    label: "Home",
+    title: "Your morning briefing",
+    lead: "Open the app and Home tells you where the season stands and what to do next: the best scenting morning this week, which course to hunt, and the management work that's due.",
+    notice: [
+      "Season dates are suggested from your state's wildlife agency (or your preserve license) and confirmed by you.",
+      "The 7-day forecast rates each morning's scenting from temperature, humidity, wind and dew point.",
+    ],
+    topics: [],
+  },
+  {
     id: "field",
     icon: "my_location",
     label: "Field",
@@ -58,7 +72,10 @@ const STEPS: Step[] = [
     label: "Map",
     title: "See where the birds are",
     lead: "Every covey find (orange) and dog contact (blue) this season, on the courses you outlined.",
-    notice: ["Where coveys cluster, and which parts of a course are empty.", "Switch Satellite, Hybrid and Topo at the top right."],
+    notice: [
+      "Where coveys cluster, and which parts of a course are empty.",
+      "Switch Satellite, Hybrid and Topo at the top right, and save the property's maps for use with no signal.",
+    ],
     topics: [],
     decide: "Plan burns, food plots and feeding around where coveys are (and aren't), and start hunts where birds concentrate.",
   },
@@ -78,7 +95,10 @@ const STEPS: Step[] = [
     label: "Dogs",
     title: "Know which dogs are finding birds",
     lead: "Each dog ranked by contacts this season, with hours and contacts per hour so long days don't skew the picture.",
-    notice: ["Contacts per hour is the fair comparison.", "Garmin tracks add miles and time moving on each hunt."],
+    notice: [
+      "Contacts per hour is the fair comparison.",
+      "Import Garmin Astro or Alpha tracks after a hunt to see each dog's route, miles and time moving.",
+    ],
     topics: ["dogs"],
   },
   {
@@ -268,6 +288,7 @@ export default function DemoPage() {
               )}
             </div>
 
+            {cur!.id === "home" && <HomeDemo d={d} />}
             {cur!.id === "field" && (
               <FieldDemo
                 d={d}
@@ -796,11 +817,10 @@ function ScoutDemo({ d, courseName, dogName }: { d: D; courseName: (id: string |
 
 function ReportDemo({ d }: { d: D }) {
   const r = useMemo(() => {
-    const dates = d.hunts.filter((h) => h.season === d.season).map((h) => h.date).sort();
     return buildReport({
       period: "season",
-      // Mid-season, as a manager would send it in January.
-      today: dates[Math.floor(dates.length * 0.7)] ?? `${d.season.slice(0, 4)}-12-31`,
+      today: d.today, // mid-season, as a manager would send it
+      seasonEnd: `${Number(d.season.slice(0, 4)) + 1}-02-28`,
       hunts: d.hunts,
       counts: d.counts,
       marks: [...d.marks, ...d.scoutCoveys, ...d.scoutNotes],
@@ -894,6 +914,94 @@ function ReportDemo({ d }: { d: D }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function HomeDemo({ d }: { d: D }) {
+  const state = stateAt(d.property.lat!, d.property.lng!);
+  const eff = effectiveSeason(null, d.season, state);
+  const status = seasonStatus(d.today, eff.start, eff.end);
+  const report = useMemo(
+    () => buildReport({ period: "season", today: d.today, hunts: d.hunts, counts: d.counts, marks: d.marks, courses: d.courses, dogs: d.dogs, seasonEnd: eff.end }),
+    [d, eff.end],
+  );
+  const actions = nextActions({
+    today: d.today,
+    status,
+    seasonConfirmed: true,
+    forecast: d.forecast,
+    report,
+    countsThisSeason: d.counts.length,
+    marks: [...d.scoutCoveys, ...d.scoutNotes],
+    courses: d.courses,
+    center: { lat: d.property.lat!, lng: d.property.lng! },
+  }).slice(0, 3);
+  const best = new Set(d.forecast.filter((f) => f.rainChance < 50).sort((a, b) => b.scent.score - a.scent.score).slice(0, 2).map((f) => f.date));
+  const scent: Record<string, string> = {
+    Excellent: "bg-forest text-white",
+    Good: "bg-forest-light text-forest-dark",
+    Fair: "bg-amber-100 text-amber-900",
+    Poor: "bg-red-100 text-red-800",
+  };
+  const fmt = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    <div className="space-y-3">
+      <section className="card space-y-2">
+        <div className="text-xs font-semibold uppercase tracking-wide text-bark">
+          Wild-bird season {d.season} · {stateName(state)}
+        </div>
+        <div className="font-display text-2xl">{status.days} days left</div>
+        <div className="text-sm text-bark">
+          {fmt(eff.start)} – {fmt(eff.end)} · day {status.dayOf} of {status.length}
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-sand-dark">
+          <div className="h-full rounded-full bg-forest" style={{ width: `${((status.dayOf ?? 0) / status.length) * 100}%` }} />
+        </div>
+      </section>
+      <section className="space-y-2">
+        <h3 className="h-section flex items-center gap-2">
+          <Icon name="lightbulb" className="text-covey" /> Up next
+        </h3>
+        {actions.map((a) => (
+          <div key={a.id} className={`flex items-start gap-3 rounded-2xl border p-3 ${a.tone === "go" ? "border-forest/40 bg-forest-light/50" : a.tone === "watch" ? "border-amber-300 bg-amber-50" : "border-line bg-white"}`}>
+            <Icon name={a.icon} className={a.tone === "watch" ? "text-amber-700" : "text-forest"} />
+            <div>
+              <div className="font-semibold">{a.title}</div>
+              <div className="text-sm text-bark">{a.detail}</div>
+            </div>
+          </div>
+        ))}
+      </section>
+      <section className="card">
+        <div className="mb-1 text-xs font-semibold text-bark">Hunting mornings (7–10 am scenting)</div>
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {d.forecast.map((f, i) => (
+            <div key={f.date} className={`w-[76px] shrink-0 rounded-xl border p-2 text-center ${best.has(f.date) ? "border-forest ring-2 ring-forest/30" : "border-line"}`}>
+              <div className="text-xs font-semibold">{i === 0 ? "Today" : new Date(`${f.date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}</div>
+              <div className="text-[11px] text-bark">
+                {f.high}° / {f.low}°
+              </div>
+              <div className={`mt-1 rounded-full px-1 py-0.5 text-[10px] font-bold ${scent[f.scent.rating]}`}>{f.scent.rating}</div>
+              <div className="mt-0.5 text-[10px] text-bark">{f.rainChance}% rain</div>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="card space-y-2">
+        <h3 className="h-section flex items-center gap-2">
+          <Icon name="calendar_month" className="text-forest" /> Management calendar
+        </h3>
+        {calendarNow(d.today).map((c) => (
+          <div key={c.id} className="flex items-start gap-3 text-sm">
+            <Icon name={c.icon} className="text-forest" />
+            <div>
+              <div className="font-semibold">{c.title}</div>
+              <div className="text-bark">{c.detail}</div>
+            </div>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }
