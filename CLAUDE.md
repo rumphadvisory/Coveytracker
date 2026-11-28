@@ -15,7 +15,7 @@ app/
   layout.tsx            # Root layout, fonts (Libre Baskerville / DM Sans), Material Symbols
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
-  demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 8 steps ending in season decisions
+  demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 11 steps, Home briefing to season decisions
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
   auth/callback/        # Magic link + token_hash exchange
   auth/signout/         # POST sign out
@@ -69,6 +69,7 @@ lib/
   report.ts             # Report windows, KPIs vs last year, courses/harvest/dogs/population, outlook, YOY + text/CSV
   regulations.ts        # Quail seasons by state (hand-maintained, sourced; re-check each season), state from location, suggestions
   stateShapes.ts        # Simplified state outlines (us-atlas, public domain) for stateAt()
+  setup.ts              # "Get set up" checklist steps (components/SetupChecklist on Home)
   home.ts               # Season status, management calendar, next actions for Home
   insights.ts           # Season → management decisions (best course, harvest pressure, trend, reproduction, dogs, hunt quality)
   demoData.ts           # Seeded sample plantation for /demo

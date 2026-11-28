@@ -8,6 +8,7 @@ import KpiGrid from "@/components/KpiGrid";
 import { useProperty } from "@/components/PropertyProvider";
 import ScentingBadge from "@/components/ScentingBadge";
 import SeasonSettings from "@/components/SeasonSettings";
+import SetupChecklist from "@/components/SetupChecklist";
 import { useCachedQuery } from "@/components/useCachedQuery";
 import { useCounts, useMarks } from "@/components/useCounts";
 import { useHunts } from "@/components/useHunts";
@@ -48,6 +49,9 @@ export default function HomePage() {
   const center = hasCenter ? { lat: property.lat!, lng: property.lng! } : { lat: 0, lng: 0 };
   const now = useCachedQuery(hasCenter ? `weather:${property.id}` : null, () => fetchConditions(center.lat, center.lng));
   const forecast = useCachedQuery(hasCenter ? `forecast:${property.id}` : null, () => fetchForecast(center.lat, center.lng));
+  // With no signal and nothing saved, the cached query hands back an empty list: treat that as "no weather yet".
+  const current = now.data && !Array.isArray(now.data) ? now.data : null;
+  const days = Array.isArray(forecast.data) && forecast.data.length ? forecast.data : null;
 
   // Which season we're planning for: this one, or next one once this one is well behind us.
   const detected = useMemo(() => (hasCenter ? stateAt(center.lat, center.lng) : null), [hasCenter, center.lat, center.lng]);
@@ -74,7 +78,7 @@ export default function HomePage() {
     today,
     status,
     seasonConfirmed: eff.confirmed,
-    forecast: forecast.data,
+    forecast: days,
     report,
     countsThisSeason: countsThisSeason.length,
     marks: marks ?? [],
@@ -89,7 +93,7 @@ export default function HomePage() {
     return pop > 0 ? harvestLine(pop, bag, DEFAULT_HARVEST_RATE) : null;
   }, [hunts, countsThisSeason, courses, thisSeason]);
 
-  const best = new Set((forecast.data ? bestMornings(forecast.data.filter((d) => d.date >= today)) : []).map((d) => d.date));
+  const best = new Set((days ? bestMornings(days.filter((d) => d.date >= today)) : []).map((d) => d.date));
   const recentHunts = (hunts ?? []).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   const recentScout = (marks ?? [])
     .filter((m) => m.type === "scout" || (m.type === "covey" && m.category))
@@ -120,6 +124,11 @@ export default function HomePage() {
           <Icon name="edit_note" /> Log hunt
         </Link>
       </div>
+
+      <SetupChecklist
+        seasonConfirmed={eff.confirmed}
+        onSeason={() => (setEditSeason(true), document.getElementById("season")?.scrollIntoView({ behavior: "smooth" }))}
+      />
 
       {/* Season status */}
       <section id="season" className="card space-y-2">
@@ -227,23 +236,23 @@ export default function HomePage() {
           </p>
         ) : (
           <>
-            {now.data ? (
+            {current ? (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <div className="font-display text-3xl">{Math.round(now.data.temperature)}°F</div>
+                <div className="font-display text-3xl">{Math.round(current.temperature)}°F</div>
                 <div className="text-sm text-bark">
-                  {now.data.description} · wind {Math.round(now.data.windSpeed)} mph · {now.data.humidity}% humidity ·{" "}
-                  {now.data.pressure.toFixed(2)} inHg
+                  {current.description} · wind {Math.round(current.windSpeed)} mph · {current.humidity}% humidity ·{" "}
+                  {current.pressure.toFixed(2)} inHg
                 </div>
-                <ScentingBadge conditions={now.data} />
+                <ScentingBadge conditions={current} />
               </div>
             ) : (
-              <p className="text-sm text-bark">{now.offline ? "No signal: weather will load when you're back in range." : "Loading weather…"}</p>
+              <p className="text-sm text-bark">{now.offline ? "No signal: weather will load when you're back in range." : now.error ? "Weather isn't available right now." : "Loading weather…"}</p>
             )}
-            {forecast.data && (
+            {days && (
               <div>
                 <div className="mb-1 text-xs font-semibold text-bark">Hunting mornings (7–10 am scenting)</div>
                 <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-                  {forecast.data.map((d) => (
+                  {days.map((d) => (
                     <div
                       key={d.date}
                       className={`w-[76px] shrink-0 rounded-xl border p-2 text-center ${best.has(d.date) ? "border-forest ring-2 ring-forest/30" : "border-line"}`}
