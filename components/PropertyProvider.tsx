@@ -28,6 +28,9 @@ interface Ctx {
   courseName: (id: string | null | undefined) => string;
   dogName: (id: string | null | undefined) => string;
   switchProperty: (id: string) => void;
+  /** Property the app opens on (this device), if one was chosen. */
+  defaultPropertyId: string | null;
+  setDefaultProperty: (id: string | null) => void;
   reloadRoster: () => Promise<void>;
   reloadMemberships: () => Promise<void>;
 }
@@ -67,9 +70,23 @@ export function clearLocalCache() {
   } catch {}
 }
 
+// The property you switched to stays put while the app is open (sessionStorage). Each time the
+// app is opened fresh it starts on your default property if you chose one, else the last used.
+// The default isn't under `ct:` so signing out doesn't forget it (it's only an id).
+const SESSION_KEY = "ct:session-property";
+const DEFAULT_KEY = "coveytracker:default-property";
+
 function readStored(): string | null {
   try {
-    return localStorage.getItem(STORAGE_KEY);
+    return sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(DEFAULT_KEY) ?? localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function readDefault(): string | null {
+  try {
+    return localStorage.getItem(DEFAULT_KEY);
   } catch {
     return null;
   }
@@ -183,9 +200,20 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
     reloadRoster();
   }, [reloadRoster]);
 
+  const [defaultPropertyId, setDefaultId] = useState<string | null>(null);
+  useEffect(() => setDefaultId(readDefault()), []);
+  const setDefaultProperty = useCallback((id: string | null) => {
+    try {
+      if (id) localStorage.setItem(DEFAULT_KEY, id);
+      else localStorage.removeItem(DEFAULT_KEY);
+    } catch {}
+    setDefaultId(id);
+  }, []);
+
   const switchProperty = useCallback((id: string) => {
     try {
       localStorage.setItem(STORAGE_KEY, id);
+      sessionStorage.setItem(SESSION_KEY, id);
     } catch {}
     setDogs([]);
     setCourses([]);
@@ -212,10 +240,12 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       courseName: (id) => (id ? courseMap.get(id) ?? "Unknown course" : "No course"),
       dogName: (id) => (id ? dogMap.get(id) ?? "Unknown dog" : "—"),
       switchProperty,
+      defaultPropertyId,
+      setDefaultProperty,
       reloadRoster,
       reloadMemberships,
     };
-  }, [sb, user, memberships, propertyId, dogs, courses, switchProperty, reloadRoster, reloadMemberships]);
+  }, [sb, user, memberships, propertyId, dogs, courses, switchProperty, defaultPropertyId, setDefaultProperty, reloadRoster, reloadMemberships]);
 
   if (error) {
     return <div className="p-6 text-red-700">Couldn&apos;t load your properties: {error}</div>;

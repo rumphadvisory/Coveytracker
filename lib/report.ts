@@ -86,7 +86,8 @@ function kpis(now: HuntWithRuns[], before: HuntWithRuns[]): Kpi[] {
   const b = totals(before);
   const ra = rates(a);
   const rb = rates(b);
-  return [
+  // No hunts on those dates last year means "no data", not zero.
+  const list: Kpi[] = [
     { label: "Hunts", value: a.hunts, prior: b.hunts, format: "int", higherIsBetter: null },
     { label: "Hours hunted", value: a.hours, prior: b.hours, format: "hours", higherIsBetter: null },
     { label: "Coveys seen", value: a.coveysSeen, prior: b.coveysSeen, format: "int", higherIsBetter: true },
@@ -96,6 +97,7 @@ function kpis(now: HuntWithRuns[], before: HuntWithRuns[]): Kpi[] {
     { label: "Shot on / seen", value: ra.shotVsSeen, prior: rb.shotVsSeen, format: "pct", higherIsBetter: true },
     { label: "Flushed wild", value: ratio(a.wild, a.coveysSeen), prior: ratio(b.wild, b.coveysSeen), format: "pct", higherIsBetter: false },
   ];
+  return before.length ? list : list.map((k) => ({ ...k, prior: null }));
 }
 
 export interface CourseLine {
@@ -154,12 +156,14 @@ export interface ReportInput {
   courses: CourseRow[];
   dogs: DogRow[];
   harvestRate?: number;
+  /** Last day of the property's season (YYYY-MM-DD); defaults to the end of February. */
+  seasonEnd?: string;
 }
 
 const r1 = (x: number) => x.toFixed(1);
 
 export function buildReport(input: ReportInput): Report {
-  const { period, today, hunts, counts, marks, courses, dogs, harvestRate = DEFAULT_HARVEST_RATE } = input;
+  const { period, today, hunts, counts, marks, courses, dogs, harvestRate = DEFAULT_HARVEST_RATE, seasonEnd: endDate } = input;
   const window = periodWindow(period, today);
   const prior = lastYear(window);
   const season = seasonOf(today);
@@ -230,8 +234,8 @@ export function buildReport(input: ReportInput): Report {
 
   const insights = seasonInsights({ hunts: seasonHunts, lastSeasonHunts: seasonPrior, courses, dogs, counts: seasonCounts, harvestRate });
 
-  // Outlook: what to do next. Most quail seasons close around the end of February.
-  const seasonEnd = parse(`${Number(season.slice(0, 4)) + 1}-03-01`);
+  // Outlook: what to do next. Without the property's own dates, assume the season closes at the end of February.
+  const seasonEnd = endDate ? new Date(parse(endDate).getTime() + 86_400_000) : parse(`${Number(season.slice(0, 4)) + 1}-03-01`);
   const weeksToSeasonEnd = Math.max(0, (seasonEnd.getTime() - parse(today).getTime()) / (7 * 86_400_000));
   const outlook: string[] = [];
   if (harvest) {

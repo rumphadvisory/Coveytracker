@@ -27,7 +27,7 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError ? "That sign-in link expired or was already used." : null);
 
-  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/field";
+  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
 
   async function sendLink(e: React.FormEvent) {
     e.preventDefault();

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Icon from "@/components/Icon";
+import KpiGrid from "@/components/KpiGrid";
 import { useProperty } from "@/components/PropertyProvider";
 import { ErrorNote, Loading, OfflineNote } from "@/components/ui";
 import { useCounts, useMarks } from "@/components/useCounts";
@@ -11,12 +12,9 @@ import type { Insight } from "@/lib/insights";
 import {
   PERIOD_LABEL,
   buildReport,
-  change,
-  formatKpi,
   formatWindow,
   reportText,
   yoyCsv,
-  type Kpi,
   type Period,
 } from "@/lib/report";
 import { todayISO } from "@/lib/seasons";
@@ -283,37 +281,6 @@ function Section({ title, icon, accent, children }: { title: string; icon: strin
       </h3>
       {children}
     </section>
-  );
-}
-
-function KpiGrid({ kpis }: { kpis: Kpi[] }) {
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {kpis.map((k) => {
-        const c = change(k);
-        const good = c == null || k.higherIsBetter == null ? null : (c >= 0) === k.higherIsBetter;
-        return (
-          <div key={k.label} className="rounded-xl border border-line bg-white p-2.5">
-            <div className="text-xs text-bark">{k.label}</div>
-            <div className="font-display text-xl">{formatKpi(k.value, k.format)}</div>
-            <div className="text-[11px] text-bark">
-              {k.prior != null ? (
-                <>
-                  last yr {formatKpi(k.prior, k.format)}
-                  {c != null && Math.abs(c) >= 0.005 && (
-                    <span className={`ml-1 font-semibold ${good == null ? "text-bark" : good ? "text-forest" : "text-red-700"}`}>
-                      {c >= 0 ? "▲" : "▼"} {Math.round(Math.abs(c) * 100)}%
-                    </span>
-                  )}
-                </>
-              ) : (
-                "no data last yr"
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 

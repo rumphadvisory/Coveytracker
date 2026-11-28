@@ -1,5 +1,7 @@
 "use client";
 
+import SeasonSettings from "@/components/SeasonSettings";
+import { seasonForDate, todayISO } from "@/lib/seasons";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Icon from "@/components/Icon";
@@ -122,7 +124,7 @@ export default function ManagePage() {
     if (!confirm(`Leave ${property.name}? Your records stay with the property; you'll lose access until you're invited back.`)) return;
     const { error } = await sb.from("property_members").delete().eq("property_id", property.id).eq("user_id", user.id);
     if (error) return setError(error.message);
-    window.location.href = "/field";
+    window.location.href = "/home";
   }
 
   async function removeMember(m: MemberListRow) {
@@ -267,6 +269,12 @@ export default function ManagePage() {
             <Icon name="add_home_work" /> Add another property
           </Link>
         </Section>
+
+        <div id="season" className="scroll-mt-24">
+          <Section title="Hunting season" icon="event">
+            <SeasonSettings season={seasonForDate(todayISO())} />
+          </Section>
+        </div>
 
         <Section title="Team" icon="group">
           <ul className="divide-y divide-line">
