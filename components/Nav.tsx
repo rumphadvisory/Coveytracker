@@ -32,7 +32,22 @@ function isActive(path: string, href: string) {
 
 export default function Nav() {
   const path = usePathname();
-  const { property, memberships, switchProperty, defaultPropertyId, setDefaultProperty } = useProperty();
+  const { sb, property, memberships, switchProperty, defaultPropertyId, setDefaultProperty } = useProperty();
+  // Platform admins get a link to the command center (checked once per session).
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem("ct:is-admin");
+      if (cached != null) return setIsAdmin(cached === "1");
+    } catch {}
+    sb.rpc("is_platform_admin").then(({ data, error }) => {
+      if (error) return;
+      setIsAdmin(!!data);
+      try {
+        sessionStorage.setItem("ct:is-admin", data ? "1" : "0");
+      } catch {}
+    });
+  }, [sb]);
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => setMoreOpen(false), [path]);
@@ -90,6 +105,12 @@ export default function Nav() {
               {i.label}
             </Link>
           ))}
+          {isAdmin && (
+            <Link href="/admin" className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-sm font-medium text-white">
+              <Icon name="admin_panel_settings" className="text-[18px]" />
+              Admin
+            </Link>
+          )}
         </nav>
       </header>
 
@@ -143,6 +164,12 @@ export default function Nav() {
                   {i.label}
                 </Link>
               ))}
+              {isAdmin && (
+                <Link href="/admin" className="flex flex-col items-center gap-1 rounded-xl bg-ink p-3 text-xs font-medium text-white">
+                  <Icon name="admin_panel_settings" />
+                  Command center
+                </Link>
+              )}
             </div>
           </div>
         </div>
