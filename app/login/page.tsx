@@ -35,6 +35,12 @@ export default function LoginPage({ searchParams }: { searchParams: { next?: str
           Join the waiting list
         </Link>
       </p>
+      <p className="mt-2 text-center text-sm text-bark">
+        Trouble signing in?{" "}
+        <Link href="/help?topic=account&from=/login#contact" className="font-semibold text-forest underline">
+          Get help
+        </Link>
+      </p>
     </main>
   );
 }

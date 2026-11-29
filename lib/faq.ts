@@ -1,0 +1,204 @@
+// Help Center questions and answers. Plain text (no HTML) so it's safe to render and easy for the
+// support agent to quote. Keep answers short, accurate and in the app's own words.
+
+export interface FaqItem {
+  id: string;
+  q: string;
+  a: string;
+  /** Optional in-app link that shows the thing being described. */
+  href?: string;
+  linkText?: string;
+}
+
+export interface FaqSection {
+  id: string;
+  title: string;
+  icon: string;
+  items: FaqItem[];
+}
+
+export const FAQ: FaqSection[] = [
+  {
+    id: "start",
+    title: "Getting started",
+    icon: "rocket_launch",
+    items: [
+      {
+        id: "what",
+        q: "What is CoveyTracker?",
+        a: "Quail management intelligence for plantations. Your team marks coveys and dog contacts with GPS in the field, and CoveyTracker turns it into course, dog, harvest and season reports, a daily briefing with the best mornings to hunt, and a management plan.",
+        href: "/demo",
+        linkText: "Take the 3-minute tour",
+      },
+      {
+        id: "join",
+        q: "How do I get access?",
+        a: "CoveyTracker is in private beta. Join the waiting list on the home page and we'll be in touch. If someone on your plantation already uses it, ask them to invite you: you'll be added automatically when you sign in with that email.",
+        href: "/#waitlist",
+        linkText: "Join the waiting list",
+      },
+      {
+        id: "signin",
+        q: "How do I sign in? There's no password.",
+        a: "Enter your email and we send you a sign-in email with a link and a 6-digit code. Use either one. On the home-screen app, type the 6-digit code: the link opens in your browser instead of the app.",
+        href: "/login",
+        linkText: "Sign in",
+      },
+      {
+        id: "install",
+        q: "Is there an app in the App Store?",
+        a: "No App Store needed. On iPhone, open coveytracker.com in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the ⋮ menu, then Install app. It opens full-screen like any other app and works offline.",
+      },
+      {
+        id: "setup",
+        q: "What do I need to set up first?",
+        a: "Create your property and set its location, then follow the Get set up checklist on Home: outline the property, add and draw your courses, add your dogs, confirm your season dates, invite your team and save maps for offline use. Each step takes a minute or two.",
+        href: "/home",
+        linkText: "Open Home",
+      },
+    ],
+  },
+  {
+    id: "field",
+    title: "In the field",
+    icon: "my_location",
+    items: [
+      {
+        id: "offline",
+        q: "Does it work with no cell signal?",
+        a: "Yes. Marking coveys, scouting, logging hunts and covey counts all save on the phone and upload when you're back in range. Open the app once with signal before you go so it has your property, courses and dogs, and save the maps for offline use on the Map page.",
+      },
+      {
+        id: "waiting",
+        q: "What does 'Waiting to upload' mean?",
+        a: "The item is saved on your phone and will upload by itself when you have signal. Don't sign out until it's gone, or the items still on the phone will be lost.",
+      },
+      {
+        id: "gps",
+        q: "My marks look off. How accurate is the GPS?",
+        a: "Usually within 5 to 15 meters in the open. Each mark shows its accuracy (±m). Under heavy canopy or right after opening the app it can be worse: wait for the GPS badge to turn green before marking.",
+      },
+      {
+        id: "course",
+        q: "Why didn't it pick my course?",
+        a: "Field Mode picks the course you're standing in from your course outlines. Draw the courses on the Boundaries page and it will select the right one automatically. You can always pick it by hand.",
+        href: "/boundaries",
+        linkText: "Draw courses",
+      },
+      {
+        id: "scout",
+        q: "We don't have courses or dogs yet. Can we still use it?",
+        a: "Yes, use Scout. Walk the property and tap Covey or Habitat note. CoveyTracker finds covey hotspots, shows what's unscouted and builds a development plan you can share.",
+        href: "/scout",
+        linkText: "Open Scout",
+      },
+      {
+        id: "garmin",
+        q: "Can I add my dogs' Garmin tracks?",
+        a: "Yes. After a hunt, export the tracks from your Garmin Astro or Alpha (or Garmin Explore/BaseCamp) as a GPX file and upload it on that hunt's page. CoveyTracker matches each track to a dog by name and shows the route, miles and time moving.",
+      },
+    ],
+  },
+  {
+    id: "maps",
+    title: "Maps and boundaries",
+    icon: "map",
+    items: [
+      {
+        id: "boundary",
+        q: "How do I outline my property or courses?",
+        a: "On the Boundaries page: upload a KML, KMZ, GPX or GeoJSON file (from Google Earth, onX or Garmin), paste a list of corner coordinates, or draw it on the map. Acres are worked out for you.",
+        href: "/boundaries",
+        linkText: "Open Boundaries",
+      },
+      {
+        id: "offlinemaps",
+        q: "How do I save maps for offline use?",
+        a: "On the Map page, tap Save maps for offline while you're on Wi-Fi. The topo and aerial maps for your property are kept on the phone. Satellite imagery from Esri can't be saved offline under its terms, so the map switches to the saved maps when there's no signal.",
+        href: "/map",
+        linkText: "Open the map",
+      },
+    ],
+  },
+  {
+    id: "seasons",
+    title: "Seasons, harvest and reports",
+    icon: "insights",
+    items: [
+      {
+        id: "dates",
+        q: "Where do the season dates come from?",
+        a: "CoveyTracker suggests your state's quail season from the state wildlife agency, or your licensed preserve season, and links to the source. A manager confirms the dates. Always follow your state's current regulations.",
+        href: "/manage#season",
+        linkText: "Season settings",
+      },
+      {
+        id: "harvest",
+        q: "How is the harvest budget worked out?",
+        a: "Your fall covey counts estimate each course's population (coveys heard × average covey size). The budget is a share of that (15% by default). Each bird bagged counts as 1.3 to allow for birds that weren't recovered.",
+      },
+      {
+        id: "report",
+        q: "How do I send a report to the owners?",
+        a: "Open Reports, pick This week, This month or Season, then Save as PDF, Copy text for an email, or download the year-over-year table for a spreadsheet or slides.",
+        href: "/report",
+        linkText: "Open Reports",
+      },
+    ],
+  },
+  {
+    id: "team",
+    title: "Team and accounts",
+    icon: "group",
+    items: [
+      {
+        id: "invite",
+        q: "How do I add my team?",
+        a: "Owners invite people from Manage → Team by email. Handlers log hunts, marks and counts. Managers can also set up dogs, courses and season dates. The person just signs in with that email.",
+        href: "/manage",
+        linkText: "Open Manage",
+      },
+      {
+        id: "leave",
+        q: "What happens when a manager or dog man leaves?",
+        a: "The records belong to the property, not the person. Remove them in Manage → Team and invite their replacement: every hunt, count and plan stays. Their own login goes with them to their next property.",
+      },
+      {
+        id: "owner",
+        q: "How do I hand the property to someone else?",
+        a: "The owner invites the new owner, then taps the key next to their name in Manage → Team. The previous owner stays on as a manager and can leave later.",
+      },
+      {
+        id: "multi",
+        q: "Can I manage more than one property?",
+        a: "Yes. Add another property from Manage, and switch between them at the top of the screen. Tap the star to choose which one opens by default.",
+      },
+    ],
+  },
+  {
+    id: "data",
+    title: "Your data",
+    icon: "lock",
+    items: [
+      {
+        id: "who",
+        q: "Who can see my plantation's data?",
+        a: "The people you invite, and the CoveyTracker team who run and support the service. We never sell your data. Our Privacy Policy and Terms explain how data is used and protected.",
+      },
+      {
+        id: "research",
+        q: "Do you work with researchers and conservation groups?",
+        a: "Yes, we're building partnerships with universities and conservation non-profits on bobwhite quail and habitat. If your organization is interested, choose Research or conservation partnership below.",
+      },
+    ],
+  },
+];
+
+/** Questions matching a search (question and answer text), keeping section order. */
+export function searchFaq(query: string, sections: FaqSection[] = FAQ): FaqSection[] {
+  const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return sections;
+  return sections
+    .map((s) => ({ ...s, items: s.items.filter((i) => words.every((w) => `${i.q} ${i.a}`.toLowerCase().includes(w))) }))
+    .filter((s) => s.items.length > 0);
+}
