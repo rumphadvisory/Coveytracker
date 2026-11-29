@@ -15,6 +15,7 @@ app/
   layout.tsx            # Root layout, fonts (Libre Baskerville / DM Sans), Material Symbols
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
+  admin/page.tsx        # Command center (platform admins only): overview, accounts (+detail), users, trouble, questions, waitlist, admins
   help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
   demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 11 steps, Home briefing to season decisions
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
@@ -70,6 +71,7 @@ lib/
   report.ts             # Report windows, KPIs vs last year, courses/harvest/dogs/population, outlook, YOY + text/CSV
   regulations.ts        # Quail seasons by state (hand-maintained, sourced; re-check each season), state from location, suggestions
   stateShapes.ts        # Simplified state outlines (us-atlas, public domain) for stateAt()
+  admin.ts              # Command center roll-ups: account summaries, users, drop-offs, grouped trouble, overview, invite email
   faq.ts                # Help Center Q&A (plain text) + searchFaq
   telemetry.ts          # Trouble-signal throttle + device summary (components/telemetry-client.ts sends them)
   install.ts            # Add-to-home-screen: platform from user agent (iOS/Android/in-app browser), dismiss window
@@ -137,7 +139,9 @@ tests/                  # node:test unit tests for lib/ logic
 - Support & admin: `support_tickets` (anyone inserts; sender or platform admin reads), `client_events` (trouble signals:
   error, stuck_upload, auth_failed, setup, offline; insert-only for the app, admins read; throttled 25/session, once
   each), `platform_admins` (added only via SQL editor) with `is_platform_admin()`, admin select policies on all tables,
-  `admin_users()` RPC and `admin_access_log`. Never add an API path that grants admin.
+  `admin_users()` RPC and `admin_access_log`. Never add an API path that grants admin. /admin checks
+  `is_platform_admin()`, logs "open command center" and each "view account"; the More menu shows it to admins only.
+  Replies and beta invites open the admin's email (mailto) until app email is set up; waitlist.invited_at tracks invites.
 - Print: app chrome (Nav header/bottom bar, QueueSync strip) is `print:hidden`; reports print cleanly to PDF.
 
 ## Commands

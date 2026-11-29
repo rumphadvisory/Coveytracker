@@ -224,6 +224,8 @@ export type WaitlistRow = {
   role: WaitlistRole | null;
   heard_from: string | null;
   created_at: string;
+  /** Set when an admin invites them to the beta (absent before the admin-tools migration). */
+  invited_at?: string | null;
 }
 
 export type MemberListRow = {

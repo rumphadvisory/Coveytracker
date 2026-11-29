@@ -1,0 +1,714 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Icon from "@/components/Icon";
+import { TOPICS } from "@/components/ContactForm";
+import {
+  accountSummaries,
+  dropoffs,
+  groupEvents,
+  inviteEmail,
+  overview,
+  userSummaries,
+  type Activity,
+  type AdminMember,
+  type AdminProperty,
+  type AdminUser,
+} from "@/lib/admin";
+import { formatAcres } from "@/lib/areas";
+import { errorMessage } from "@/lib/data";
+import { createClient } from "@/lib/supabase/client";
+import { currentSeason } from "@/lib/seasons";
+import type { ClientEventRow, PlatformAdminRow, SupportTicketRow, WaitlistRow } from "@/types/database";
+
+type Tab = "overview" | "accounts" | "users" | "trouble" | "questions" | "waitlist" | "admins";
+const TABS: [Tab, string, string][] = [
+  ["overview", "dashboard", "Overview"],
+  ["accounts", "home_work", "Accounts"],
+  ["users", "group", "Users"],
+  ["trouble", "report", "Trouble"],
+  ["questions", "forum", "Questions"],
+  ["waitlist", "how_to_reg", "Waitlist"],
+  ["admins", "admin_panel_settings", "Admins"],
+];
+
+interface Data {
+  properties: AdminProperty[];
+  members: AdminMember[];
+  invites: { property_id: string; email: string; role: string }[];
+  users: AdminUser[];
+  courses: { id: string; property_id: string; name: string; acres: number | null; boundary: AdminProperty["boundary"] }[];
+  dogs: { id: string; property_id: string; name: string; active: boolean }[];
+  hunts: { id: string; property_id: string; date: string; season: string; created_by: string | null; total_coveys_seen: number | null; hours_spent: number | null; course_id: string | null }[];
+  marks: { property_id: string; type: string; timestamp: string; created_by: string | null }[];
+  counts: { property_id: string; season: string; date: string; coveys_heard: number | null; created_by: string | null }[];
+  events: ClientEventRow[];
+  tickets: SupportTicketRow[];
+  waitlist: WaitlistRow[];
+  admins: PlatformAdminRow[];
+}
+
+const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+const when = (iso: string | null | undefined) => {
+  if (!iso) return "never";
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
+  if (days <= 0) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  if (days === 1) return "yesterday";
+  if (days < 7) return `${days} days ago`;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: days > 300 ? "numeric" : undefined });
+};
+
+function AdminApp() {
+  const sb = useMemo(() => createClient(), []);
+  const router = useRouter();
+  const params = useSearchParams();
+  const tab = (TABS.some(([t]) => t === params.get("tab")) ? params.get("tab") : "overview") as Tab;
+  const accountId = params.get("account");
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+
+  const go = (t: Tab, extra = "") => router.push(`/admin?tab=${t}${extra}`);
+
+  const load = useCallback(async () => {
+    setError(null);
+    const q = <T,>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>) =>
+      Promise.resolve(p).then((r) => {
+        if (r.error) throw new Error(r.error.message);
+        return (r.data ?? []) as T;
+      });
+    try {
+      const [properties, members, invites, users, courses, dogs, hunts, marks, counts, events, tickets, waitlist, admins] = await Promise.all([
+        q<AdminProperty[]>(sb.from("properties").select("id,name,lat,lng,boundary,hunting_season,owner_id,created_at").limit(5000)),
+        q<AdminMember[]>(sb.from("property_members").select("property_id,user_id,role").limit(20000)),
+        q<Data["invites"]>(sb.from("property_invites").select("property_id,email,role").limit(5000)),
+        q<AdminUser[]>(sb.rpc("admin_users")),
+        q<Data["courses"]>(sb.from("courses").select("id,property_id,name,acres,boundary").limit(20000)),
+        q<Data["dogs"]>(sb.from("dogs").select("id,property_id,name,active").limit(20000)),
+        q<Data["hunts"]>(sb.from("hunts").select("id,property_id,date,season,created_by,total_coveys_seen,hours_spent,course_id").order("date", { ascending: false }).limit(20000)),
+        q<Data["marks"]>(sb.from("gps_marks").select("property_id,type,timestamp,created_by").order("timestamp", { ascending: false }).limit(50000)),
+        q<Data["counts"]>(sb.from("covey_counts").select("property_id,season,date,coveys_heard,created_by").limit(20000)),
+        q<ClientEventRow[]>(sb.from("client_events").select("*").order("created_at", { ascending: false }).limit(2000)),
+        q<SupportTicketRow[]>(sb.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(2000)),
+        q<WaitlistRow[]>(sb.from("waitlist").select("*").order("created_at", { ascending: false }).limit(5000)),
+        q<PlatformAdminRow[]>(sb.from("platform_admins").select("*")),
+      ]);
+      setData({ properties, members, invites, users, courses, dogs, hunts, marks, counts, events, tickets, waitlist, admins });
+      setLoadedAt(new Date());
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [sb]);
+
+  useEffect(() => {
+    (async () => {
+      const { data: ok, error } = await sb.rpc("is_platform_admin");
+      if (error) {
+        setError(/is_platform_admin/.test(error.message) ? "The command center needs the support/admin database update." : errorMessage(error));
+        setAllowed(false);
+        return;
+      }
+      setAllowed(!!ok);
+      if (ok) {
+        void sb.from("admin_access_log").insert({ action: "open command center" }).then(() => {}, () => {});
+        load();
+      }
+    })();
+  }, [sb, load]);
+
+  // Log each account opened.
+  useEffect(() => {
+    if (allowed && accountId) void sb.from("admin_access_log").insert({ action: "view account", property_id: accountId }).then(() => {}, () => {});
+  }, [sb, allowed, accountId]);
+
+  const season = currentSeason();
+  const derived = useMemo(() => {
+    if (!data) return null;
+    const activity: Activity[] = [
+      ...data.hunts.map((h) => ({ property_id: h.property_id, at: h.date, user_id: h.created_by, kind: "hunt" as const })),
+      ...data.marks.map((m) => ({ property_id: m.property_id, at: m.timestamp, user_id: m.created_by, kind: m.type === "scout" ? ("scout" as const) : ("mark" as const) })),
+      ...data.counts.map((c) => ({ property_id: c.property_id, at: c.date, user_id: c.created_by, kind: "count" as const })),
+    ];
+    const accounts = accountSummaries({ properties: data.properties, members: data.members, invites: data.invites, users: data.users, courses: data.courses, dogs: data.dogs, activity, season });
+    return {
+      activity,
+      accounts,
+      users: userSummaries(data.users, data.members, data.properties, activity),
+      drops: dropoffs(data.users, data.members, accounts),
+      groups: groupEvents(data.events),
+      over: overview({ now: new Date(), accounts, users: data.users, activity, tickets: data.tickets, events: data.events, waitlist: data.waitlist }),
+    };
+  }, [data, season]);
+
+  if (allowed === null) return <Shell><p className="py-10 text-center text-bark">Checking access…</p></Shell>;
+  if (!allowed)
+    return (
+      <Shell>
+        <div className="mx-auto max-w-md py-10 text-center">
+          <Icon name="lock" className="text-5xl text-bark" />
+          <h1 className="h-page mt-2">Command center</h1>
+          <p className="mt-2 text-sm text-bark">{error ?? "This page is only for CoveyTracker platform admins."}</p>
+          <Link href="/home" className="btn-secondary mt-4 inline-flex">
+            <Icon name="home" /> Back to the app
+          </Link>
+        </div>
+      </Shell>
+    );
+
+  return (
+    <Shell>
+      <div className="flex items-center gap-2">
+        <h1 className="h-page flex-1">Command center</h1>
+        <button className="btn-secondary min-h-0 px-3 py-2 text-sm" onClick={load}>
+          <Icon name="refresh" className="text-[18px]" /> Refresh
+        </button>
+      </div>
+      {loadedAt && <p className="-mt-2 text-xs text-bark">Updated {loadedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>}
+      <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1" aria-label="Command center sections">
+        {TABS.map(([t, icon, label]) => {
+          const badge =
+            derived && t === "questions" ? derived.over.openTickets : derived && t === "waitlist" ? derived.over.waitlistNotInvited : derived && t === "trouble" ? derived.over.errors7d : 0;
+          return (
+            <button
+              key={t}
+              onClick={() => go(t)}
+              className={`chip shrink-0 ${tab === t ? "chip-on" : ""}`}
+              aria-current={tab === t ? "page" : undefined}
+            >
+              <Icon name={icon} className="text-[18px]" /> {label}
+              {badge > 0 && <span className="ml-1 rounded-full bg-covey px-1.5 text-[11px] font-bold text-white">{badge}</span>}
+            </button>
+          );
+        })}
+      </nav>
+      {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {!data || !derived ? (
+        <p className="py-10 text-center text-bark">Loading…</p>
+      ) : accountId ? (
+        <AccountDetail data={data} id={accountId} back={() => go("accounts")} summary={derived.accounts.find((a) => a.id === accountId)} />
+      ) : tab === "overview" ? (
+        <OverviewTab o={derived.over} drops={derived.drops} groups={derived.groups} tickets={data.tickets} go={go} />
+      ) : tab === "accounts" ? (
+        <AccountsTab accounts={derived.accounts} open={(id) => go("accounts", `&account=${id}`)} />
+      ) : tab === "users" ? (
+        <UsersTab users={derived.users} admins={data.admins} open={(id) => go("accounts", `&account=${id}`)} />
+      ) : tab === "trouble" ? (
+        <TroubleTab groups={derived.groups} drops={derived.drops} open={(id) => go("accounts", `&account=${id}`)} />
+      ) : tab === "questions" ? (
+        <QuestionsTab tickets={data.tickets} properties={data.properties} onChange={load} />
+      ) : tab === "waitlist" ? (
+        <WaitlistTab rows={data.waitlist} onChange={load} />
+      ) : (
+        <AdminsTab admins={data.admins} users={data.users} />
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-sand">
+      <header className="sticky top-0 z-10 border-b border-line bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2">
+          <Link href="/admin" className="flex items-center gap-2">
+            <Image src="/logo-mark.png" alt="" width={40} height={40} className="h-10 w-10" />
+            <span className="font-display text-lg">CoveyTracker</span>
+          </Link>
+          <span className="pill bg-ink text-white">Admin</span>
+          <Link href="/home" className="ml-auto flex items-center gap-1 text-sm font-semibold text-forest">
+            <Icon name="arrow_back" className="text-[18px]" /> App
+          </Link>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl space-y-4 px-4 pb-16 pt-4">{children}</main>
+    </div>
+  );
+}
+
+function Stat({ label, value, sub, onClick, tone }: { label: string; value: number | string; sub?: string; onClick?: () => void; tone?: "watch" }) {
+  const body = (
+    <>
+      <div className="text-xs text-bark">{label}</div>
+      <div className={`font-display text-2xl ${tone === "watch" ? "text-covey" : ""}`}>{value}</div>
+      {sub && <div className="text-[11px] text-bark">{sub}</div>}
+    </>
+  );
+  return onClick ? (
+    <button onClick={onClick} className="card px-3 py-2.5 text-left hover:border-forest/40">
+      {body}
+    </button>
+  ) : (
+    <div className="card px-3 py-2.5">{body}</div>
+  );
+}
+
+function OverviewTab({ o, drops, groups, tickets, go }: { o: ReturnType<typeof overview>; drops: ReturnType<typeof dropoffs>; groups: ReturnType<typeof groupEvents>; tickets: SupportTicketRow[]; go: (t: Tab) => void }) {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="Plantations" value={o.accounts} sub={`${o.activeAccounts7d} active this week`} onClick={() => go("accounts")} />
+        <Stat label="Users" value={o.users} sub={`${o.newUsers7d} new this week`} onClick={() => go("users")} />
+        <Stat label="Hunts this week" value={o.hunts7d} sub={`${o.marks7d} marks and scout entries`} />
+        <Stat label="Open questions" value={o.openTickets} onClick={() => go("questions")} tone={o.openTickets ? "watch" : undefined} />
+        <Stat label="Trouble this week" value={o.errors7d} sub={`${groups.length} distinct issues`} onClick={() => go("trouble")} tone={o.errors7d ? "watch" : undefined} />
+        <Stat label="Waitlist" value={o.waitlist} sub={`${o.waitlistNotInvited} not invited yet`} onClick={() => go("waitlist")} />
+        <Stat label="Signed up, no property" value={drops.noProperty.length} onClick={() => go("trouble")} tone={drops.noProperty.length ? "watch" : undefined} />
+        <Stat label="Property, nothing logged" value={drops.noActivity.length} onClick={() => go("trouble")} />
+      </div>
+      {tickets.filter((t) => t.status === "new").length > 0 && (
+        <section className="card space-y-2">
+          <h2 className="h-section">New questions</h2>
+          {tickets
+            .filter((t) => t.status === "new")
+            .slice(0, 5)
+            .map((t) => (
+              <button key={t.id} onClick={() => go("questions")} className="block w-full rounded-xl border border-line p-2.5 text-left text-sm">
+                <div className="font-semibold">
+                  {TOPICS.find(([v]) => v === t.topic)?.[1]} · {t.name || t.email}
+                </div>
+                <div className="truncate text-bark">{t.message}</div>
+              </button>
+            ))}
+        </section>
+      )}
+      {groups.length > 0 && (
+        <section className="card space-y-2">
+          <h2 className="h-section">Latest trouble</h2>
+          {groups.slice(0, 5).map((g, i) => (
+            <div key={i} className="text-sm">
+              <span className="pill mr-1">{g.kind.replace("_", " ")}</span>
+              {g.message} <span className="text-bark">· {g.count}× · {when(g.lastSeen)}</span>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function AccountsTab({ accounts, open }: { accounts: ReturnType<typeof accountSummaries>; open: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const shown = accounts.filter((a) => `${a.name} ${a.ownerEmail ?? ""}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="space-y-3">
+      <input className="input" type="search" placeholder="Search plantations or owners" value={q} onChange={(e) => setQ(e.target.value)} />
+      {shown.length === 0 && <p className="text-sm text-bark">No plantations yet.</p>}
+      <ul className="space-y-2">
+        {shown.map((a) => (
+          <li key={a.id}>
+            <button onClick={() => open(a.id)} className="card block w-full p-3 text-left hover:border-forest/40">
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{a.name}</div>
+                  <div className="truncate text-xs text-bark">{a.ownerEmail ?? "owner unknown"}</div>
+                </div>
+                <span className="text-xs text-bark">{a.lastActivity ? `active ${when(a.lastActivity)}` : "no activity"}</span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-dark">
+                <div className="h-full rounded-full bg-forest" style={{ width: `${(a.setupDone / a.setupTotal) * 100}%` }} />
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-bark">
+                <span>
+                  Setup {a.setupDone}/{a.setupTotal}
+                </span>
+                <span>Team {a.team}{a.invites ? ` (+${a.invites} invited)` : ""}</span>
+                <span>{n(a.courses, "course")}</span>
+                <span>{n(a.dogs, "dog")}</span>
+                <span>{n(a.hunts, "hunt")}</span>
+                <span>{n(a.marks, "mark")}</span>
+                {a.scouting > 0 && <span>{n(a.scouting, "scout note")}</span>}
+                {!a.seasonConfirmed && <span className="text-amber-700">season not confirmed</span>}
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AccountDetail({ data, id, back, summary }: { data: Data; id: string; back: () => void; summary?: ReturnType<typeof accountSummaries>[number] }) {
+  const p = data.properties.find((x) => x.id === id);
+  if (!p || !summary)
+    return (
+      <div className="space-y-2">
+        <button className="btn-ghost" onClick={back}>
+          <Icon name="arrow_back" /> Accounts
+        </button>
+        <p className="text-sm text-bark">That plantation wasn&apos;t found.</p>
+      </div>
+    );
+  const email = new Map(data.users.map((u) => [u.id, u.email]));
+  const courses = data.courses.filter((c) => c.property_id === id);
+  const courseName = (cid: string | null) => courses.find((c) => c.id === cid)?.name ?? "—";
+  const hunts = data.hunts.filter((h) => h.property_id === id);
+  const team = data.members.filter((m) => m.property_id === id);
+  const invites = data.invites.filter((i) => i.property_id === id);
+  const counts = data.counts.filter((c) => c.property_id === id);
+  return (
+    <div className="space-y-3">
+      <button className="btn-ghost min-h-0 px-2 py-1" onClick={back}>
+        <Icon name="arrow_back" /> Accounts
+      </button>
+      <section className="card space-y-1">
+        <h2 className="font-display text-2xl">{p.name}</h2>
+        <p className="text-sm text-bark">
+          Owner {summary.ownerEmail ?? "unknown"} · created {when(p.created_at)} · last activity {when(summary.lastActivity)}
+        </p>
+        <p className="text-sm text-bark">
+          {p.lat != null ? `${p.lat.toFixed(4)}, ${p.lng?.toFixed(4)}` : "no location"} ·{" "}
+          {p.hunting_season ? `${p.hunting_season.type} season ${p.hunting_season.start} – ${p.hunting_season.end} (${p.hunting_season.season})` : "season not set"}
+        </p>
+        <p className="text-sm">
+          Setup {summary.setupDone}/{summary.setupTotal} · {n(summary.hunts, "hunt")} · {n(summary.marks, "mark")} · {n(summary.scouting, "scout note")} ·{" "}
+          {n(summary.counts, "covey count")}
+        </p>
+      </section>
+      <div className="grid gap-3 md:grid-cols-2">
+        <section className="card space-y-1 text-sm">
+          <h3 className="h-section">Team</h3>
+          {team.map((m) => (
+            <div key={m.user_id} className="flex justify-between gap-2">
+              <span className="truncate">{email.get(m.user_id) ?? m.user_id}</span>
+              <span className="pill">{m.role}</span>
+            </div>
+          ))}
+          {invites.map((i) => (
+            <div key={i.email} className="flex justify-between gap-2 text-bark">
+              <span className="truncate">{i.email}</span>
+              <span className="pill">invited · {i.role}</span>
+            </div>
+          ))}
+        </section>
+        <section className="card space-y-1 text-sm">
+          <h3 className="h-section">Courses and dogs</h3>
+          {courses.length === 0 && <p className="text-bark">No courses.</p>}
+          {courses.map((c) => (
+            <div key={c.id} className="flex justify-between gap-2">
+              <span>{c.name}</span>
+              <span className="text-bark">
+                {c.acres ? formatAcres(c.acres) : ""} {c.boundary?.length ? "· drawn" : "· not drawn"}
+              </span>
+            </div>
+          ))}
+          <p className="pt-1 text-bark">
+            Dogs: {data.dogs.filter((d) => d.property_id === id).map((d) => d.name + (d.active ? "" : " (retired)")).join(", ") || "none"}
+          </p>
+        </section>
+      </div>
+      <section className="card space-y-1 text-sm">
+        <h3 className="h-section">Recent hunts</h3>
+        {hunts.length === 0 && <p className="text-bark">No hunts yet.</p>}
+        {hunts.slice(0, 10).map((h) => (
+          <div key={h.id} className="flex justify-between gap-2">
+            <span>
+              {h.date} · {courseName(h.course_id)}
+            </span>
+            <span className="text-bark">
+              {h.total_coveys_seen ?? 0} coveys · {h.hours_spent ?? 0} h · {email.get(h.created_by ?? "") ?? ""}
+            </span>
+          </div>
+        ))}
+      </section>
+      <section className="card space-y-1 text-sm">
+        <h3 className="h-section">Fall covey counts</h3>
+        {counts.length === 0 && <p className="text-bark">None logged.</p>}
+        {counts.slice(0, 10).map((c, i) => (
+          <div key={i} className="flex justify-between">
+            <span>{c.date}</span>
+            <span className="text-bark">{c.coveys_heard ?? 0} coveys heard</span>
+          </div>
+        ))}
+      </section>
+      <p className="text-xs text-bark">Viewing this account was recorded in the admin access log.</p>
+    </div>
+  );
+}
+
+function UsersTab({ users, admins, open }: { users: ReturnType<typeof userSummaries>; admins: PlatformAdminRow[]; open: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const adminIds = new Set(admins.map((a) => a.user_id));
+  const shown = users.filter((u) => u.email.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="space-y-3">
+      <input className="input" type="search" placeholder="Search by email" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ul className="card divide-y divide-line p-0">
+        {shown.map((u) => (
+          <li key={u.id} className="px-3 py-2.5 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate font-medium">{u.email}</span>
+              {adminIds.has(u.id) && <span className="pill bg-ink text-white">admin</span>}
+            </div>
+            <div className="text-xs text-bark">
+              Joined {when(u.created_at)} · last seen {when(u.lastSeen)}
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {u.properties.length === 0 ? (
+                <span className="text-xs text-amber-700">No property yet</span>
+              ) : (
+                u.properties.map((p) => (
+                  <button key={p.id} className="chip min-h-0 px-2 py-0.5 text-xs" onClick={() => open(p.id)}>
+                    {p.name} · {p.role}
+                  </button>
+                ))
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TroubleTab({ groups, drops, open }: { groups: ReturnType<typeof groupEvents>; drops: ReturnType<typeof dropoffs>; open: (id: string) => void }) {
+  const [kind, setKind] = useState<string>("all");
+  const shown = groups.filter((g) => kind === "all" || g.kind === kind);
+  return (
+    <div className="space-y-4">
+      <section className="space-y-2">
+        <div className="flex flex-wrap gap-1">
+          {["all", "error", "stuck_upload", "auth_failed"].map((k) => (
+            <button key={k} className={`chip min-h-0 px-2.5 py-1 text-xs ${kind === k ? "chip-on" : ""}`} onClick={() => setKind(k)}>
+              {k === "all" ? "All" : k === "error" ? "Errors" : k === "stuck_upload" ? "Stuck uploads" : "Sign-in failures"}
+            </button>
+          ))}
+        </div>
+        {shown.length === 0 && <p className="text-sm text-bark">Nothing reported. </p>}
+        {shown.map((g, i) => (
+          <div key={i} className="card space-y-1 p-3 text-sm">
+            <div className="flex items-start gap-2">
+              <span className="pill shrink-0">{g.kind.replace("_", " ")}</span>
+              <span className="min-w-0 flex-1 break-words font-medium">{g.message || "(no message)"}</span>
+            </div>
+            <div className="text-xs text-bark">
+              {g.count}× · {g.users} user{g.users === 1 ? "" : "s"} · last {when(g.lastSeen)} · first {when(g.firstSeen)}
+            </div>
+            {g.pages.length > 0 && <div className="text-xs text-bark">Pages: {g.pages.join(", ")}</div>}
+            {g.devices.length > 0 && <div className="text-xs text-bark">Devices: {g.devices.join("; ")}</div>}
+          </div>
+        ))}
+      </section>
+      <section className="card space-y-2 text-sm">
+        <h2 className="h-section">Where people stall</h2>
+        <div>
+          <div className="font-semibold">Signed up but no property ({drops.noProperty.length})</div>
+          {drops.noProperty.slice(0, 20).map((u) => (
+            <div key={u.id} className="text-bark">
+              {u.email} · joined {when(u.created_at)}
+            </div>
+          ))}
+        </div>
+        <div>
+          <div className="font-semibold">Property but nothing logged ({drops.noActivity.length})</div>
+          {drops.noActivity.slice(0, 20).map((a) => (
+            <button key={a.id} className="block text-left text-forest underline" onClick={() => open(a.id)}>
+              {a.name} · {a.ownerEmail ?? ""}
+            </button>
+          ))}
+        </div>
+        <div>
+          <div className="font-semibold">Setup less than half done ({drops.stalledSetup.length})</div>
+          {drops.stalledSetup.slice(0, 20).map((a) => (
+            <button key={a.id} className="block text-left text-forest underline" onClick={() => open(a.id)}>
+              {a.name} · {a.setupDone}/{a.setupTotal}
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function QuestionsTab({ tickets, properties, onChange }: { tickets: SupportTicketRow[]; properties: AdminProperty[]; onChange: () => void }) {
+  const sb = useMemo(() => createClient(), []);
+  const [status, setStatus] = useState<string>("active");
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const names = new Map(properties.map((p) => [p.id, p.name]));
+  const shown = tickets.filter((t) => (status === "active" ? t.status === "new" || t.status === "open" : status === "all" ? true : t.status === status));
+
+  async function update(t: SupportTicketRow, patch: Partial<SupportTicketRow>) {
+    setBusy(t.id);
+    setError(null);
+    const { error } = await sb.from("support_tickets").update(patch).eq("id", t.id);
+    setBusy(null);
+    if (error) return setError(errorMessage(error));
+    onChange();
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1">
+        {[
+          ["active", "New + open"],
+          ["answered", "Answered"],
+          ["closed", "Closed"],
+          ["all", "All"],
+        ].map(([v, l]) => (
+          <button key={v} className={`chip min-h-0 px-2.5 py-1 text-xs ${status === v ? "chip-on" : ""}`} onClick={() => setStatus(v)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      {shown.length === 0 && <p className="text-sm text-bark">No questions here.</p>}
+      {shown.map((t) => {
+        const subject = encodeURIComponent("Re: your CoveyTracker question");
+        const body = encodeURIComponent(`\n\n---\nYou wrote on ${new Date(t.created_at).toLocaleDateString()}:\n${t.message}`);
+        return (
+          <article key={t.id} className={`card space-y-2 p-3 text-sm ${t.topic === "research" ? "border-forest/40" : ""}`}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={`pill ${t.status === "new" ? "bg-covey text-white" : ""}`}>{t.status}</span>
+              <span className="pill">{TOPICS.find(([v]) => v === t.topic)?.[1]}</span>
+              <span className="ml-auto text-xs text-bark">{when(t.created_at)}</span>
+            </div>
+            <div className="font-semibold">
+              {t.name ? `${t.name} · ` : ""}
+              <a className="text-forest underline" href={`mailto:${t.email}?subject=${subject}&body=${body}`}>
+                {t.email}
+              </a>
+            </div>
+            <p className="whitespace-pre-wrap">{t.message}</p>
+            <p className="text-xs text-bark">
+              {t.page ? `From ${t.page}` : ""} {t.device ? `· ${t.device}` : ""} {t.property_id ? `· ${names.get(t.property_id) ?? "property"}` : ""}
+            </p>
+            <textarea
+              className="input text-sm"
+              rows={2}
+              placeholder="Internal notes"
+              value={notes[t.id] ?? t.admin_notes ?? ""}
+              onChange={(e) => setNotes((n) => ({ ...n, [t.id]: e.target.value }))}
+            />
+            <div className="flex flex-wrap gap-2">
+              <a className="btn-primary min-h-0 px-3 py-1.5 text-xs" href={`mailto:${t.email}?subject=${subject}&body=${body}`} onClick={() => t.status === "new" && update(t, { status: "open" })}>
+                <Icon name="reply" className="text-[16px]" /> Reply by email
+              </a>
+              {(notes[t.id] ?? t.admin_notes ?? "") !== (t.admin_notes ?? "") && (
+                <button className="btn-secondary min-h-0 px-3 py-1.5 text-xs" disabled={busy === t.id} onClick={() => update(t, { admin_notes: notes[t.id] })}>
+                  Save notes
+                </button>
+              )}
+              {(["open", "answered", "closed"] as const)
+                .filter((s) => s !== t.status)
+                .map((s) => (
+                  <button key={s} className="btn-ghost min-h-0 px-2 py-1.5 text-xs" disabled={busy === t.id} onClick={() => update(t, { status: s })}>
+                    Mark {s}
+                  </button>
+                ))}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function WaitlistTab({ rows, onChange }: { rows: WaitlistRow[]; onChange: () => void }) {
+  const sb = useMemo(() => createClient(), []);
+  const [show, setShow] = useState<"waiting" | "invited" | "all">("waiting");
+  const [error, setError] = useState<string | null>(null);
+  const shown = rows.filter((r) => (show === "waiting" ? !r.invited_at : show === "invited" ? !!r.invited_at : true));
+  const roles: Record<string, string> = { owner: "Owner", manager: "Manager", dog_man: "Dog man", other: "Other" };
+
+  async function markInvited(r: WaitlistRow) {
+    const { error } = await sb.from("waitlist").update({ invited_at: new Date().toISOString() }).eq("id", r.id);
+    if (error) setError(/invited_at/.test(error.message) ? "Run the admin-tools database update to track invites." : errorMessage(error));
+    else onChange();
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1">
+        {(
+          [
+            ["waiting", "Not invited"],
+            ["invited", "Invited"],
+            ["all", "All"],
+          ] as const
+        ).map(([v, l]) => (
+          <button key={v} className={`chip min-h-0 px-2.5 py-1 text-xs ${show === v ? "chip-on" : ""}`} onClick={() => setShow(v)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {error && <p className="text-sm text-red-700">{error}</p>}
+      {shown.length === 0 && <p className="text-sm text-bark">Nobody here.</p>}
+      {shown.map((r) => {
+        const mail = inviteEmail(r.name);
+        return (
+          <article key={r.id} className="card space-y-1 p-3 text-sm">
+            <div className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
+              <span className="text-xs text-bark">{when(r.created_at)}</span>
+            </div>
+            <div className="text-bark">{r.email}</div>
+            <div className="text-xs text-bark">
+              {[r.property_name, r.state, r.acres && `${r.acres} acres`, r.role && roles[r.role]].filter(Boolean).join(" · ")}
+            </div>
+            {r.heard_from && <div className="text-xs text-bark">Heard about us: {r.heard_from}</div>}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {r.invited_at ? (
+                <span className="text-xs text-forest">Invited {when(r.invited_at)}</span>
+              ) : (
+                <a
+                  className="btn-primary min-h-0 px-3 py-1.5 text-xs"
+                  href={`mailto:${r.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`}
+                  onClick={() => markInvited(r)}
+                >
+                  <Icon name="send" className="text-[16px]" /> Invite to beta
+                </a>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function AdminsTab({ admins, users }: { admins: PlatformAdminRow[]; users: AdminUser[] }) {
+  const email = new Map(users.map((u) => [u.id, u.email]));
+  const add = `insert into public.platform_admins (user_id, role)
+select id, 'admin' from auth.users where email = 'person@example.com';`;
+  const remove = `delete from public.platform_admins
+where user_id = (select id from auth.users where email = 'person@example.com');`;
+  return (
+    <div className="space-y-3">
+      <section className="card space-y-1 text-sm">
+        <h2 className="h-section">Platform admins</h2>
+        {admins.map((a) => (
+          <div key={a.user_id} className="flex justify-between gap-2">
+            <span className="truncate">{email.get(a.user_id) ?? a.user_id}</span>
+            <span className="pill">{a.role}</span>
+          </div>
+        ))}
+      </section>
+      <section className="card space-y-2 text-sm">
+        <h2 className="h-section">Adding or removing an admin</h2>
+        <p className="text-bark">
+          For safety, admin access can only be changed in Supabase → SQL Editor, never from the app. The person signs in to
+          CoveyTracker once first, then run (with their email):
+        </p>
+        <pre className="whitespace-pre-wrap break-words rounded-lg bg-sand p-2 text-xs">{add}</pre>
+        <p className="text-bark">To remove someone:</p>
+        <pre className="whitespace-pre-wrap break-words rounded-lg bg-sand p-2 text-xs">{remove}</pre>
+        <p className="text-xs text-bark">Roles: admin (everything), support, research. Every account an admin opens is recorded in the access log.</p>
+      </section>
+    </div>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <Suspense>
+      <AdminApp />
+    </Suspense>
+  );
+}
