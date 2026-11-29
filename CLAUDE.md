@@ -137,6 +137,9 @@ tests/                  # node:test unit tests for lib/ logic
   than 18 m/s; "moving" = ≥0.6 m/s. The hunt page is `/hunt?id=` (static, so it's cached for offline).
 - Public routes are `/`, `/login`, `/demo`, `/help`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);
   everything else requires sign-in and redirects to `/login?next=…`.
+- Invite-only accounts: Supabase "Before User Created" auth hook → `public.hook_invite_only(event)` allows a new email only
+  if it has a property invite or a waitlist row with invited_at (command center → Invite). Existing users unaffected.
+  Enabled in the dashboard (Authentication → Auth Hooks); LoginForm maps "Not invited" to a friendly message.
 - Waitlist (`public.waitlist`): anon may INSERT only; no select policy, so the list is only visible in
   the Supabase dashboard. Duplicate emails (23505) are treated as "already on the list".
 - Scouting uses `gps_marks`: coveys are `type 'covey'` with `category` seen/heard/flushed and optional

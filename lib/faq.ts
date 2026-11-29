@@ -33,7 +33,7 @@ export const FAQ: FaqSection[] = [
       {
         id: "join",
         q: "How do I get access?",
-        a: "CoveyTracker is in private beta. Join the waiting list on the home page and we'll be in touch. If someone on your plantation already uses it, ask them to invite you: you'll be added automatically when you sign in with that email.",
+        a: "CoveyTracker is invite-only during the beta. Join the waiting list on the home page and we'll be in touch. If someone on your plantation already uses it, ask them to invite you in Manage → Team, then sign in with that exact email: you'll get a 6-digit code and land on their property.",
         href: "/#waitlist",
         linkText: "Join the waiting list",
       },

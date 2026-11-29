@@ -12,6 +12,8 @@ export function friendlyAuthError(message: string, step: "send" | "verify"): str
     return "Too many sign-in emails have been sent in the last hour. Use the most recent email you received, or wait a bit and try again.";
   if (m.includes("only request this after"))
     return "A sign-in email was just sent. Wait a few seconds before asking for another one.";
+  if (m.includes("not invited"))
+    return "That email hasn't been invited yet. CoveyTracker is invite-only during the beta: ask your plantation's manager to invite this exact email, or join the waiting list.";
   if (m.includes("signups not allowed") || m.includes("signup is disabled"))
     return "New accounts are turned off for this app. Ask the person who runs it to turn on sign-ups.";
   if (step === "verify" && (m.includes("expired") || m.includes("invalid") || m.includes("token")))
