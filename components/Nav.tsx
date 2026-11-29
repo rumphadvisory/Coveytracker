@@ -23,6 +23,7 @@ export const NAV_ITEMS = [
   { href: "/season", label: "Seasons", icon: "insights" },
   { href: "/report", label: "Reports", icon: "summarize" },
   { href: "/manage", label: "Manage", icon: "settings" },
+  { href: "/help", label: "Help", icon: "help" },
 ] as const;
 
 function isActive(path: string, href: string) {

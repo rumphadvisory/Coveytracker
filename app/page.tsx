@@ -92,7 +92,7 @@ export default function Home() {
             {[
               ["phone_iphone", "On the phone you already carry", "Add it to your home screen. No app store, no new gear."],
               ["groups", "For the whole crew", "Owners, managers and dog men, each with the right access."],
-              ["lock", "Your data stays yours", "Each plantation's records are private to the people you invite."],
+              ["lock", "Your data, protected", "Only your team and the CoveyTracker staff who run the service can see your records. We never sell your data."],
             ].map(([icon, t, d]) => (
               <div key={t}>
                 <Icon name={icon} className="text-3xl text-[#e8d9a8]" />
@@ -121,6 +121,12 @@ export default function Home() {
           <span>© {new Date().getFullYear()} Rumph Advisory</span>
           <Link href="/demo" className="hover:underline">
             Demo
+          </Link>
+          <Link href="/help" className="hover:underline">
+            Help &amp; FAQ
+          </Link>
+          <Link href="/help#contact" className="hover:underline">
+            Contact us
           </Link>
           <Link href="/login" className="hover:underline">
             Beta sign-in

@@ -15,6 +15,7 @@ app/
   layout.tsx            # Root layout, fonts (Libre Baskerville / DM Sans), Material Symbols
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
+  help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
   demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 11 steps, Home briefing to season decisions
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
   auth/callback/        # Magic link + token_hash exchange
@@ -69,6 +70,8 @@ lib/
   report.ts             # Report windows, KPIs vs last year, courses/harvest/dogs/population, outlook, YOY + text/CSV
   regulations.ts        # Quail seasons by state (hand-maintained, sourced; re-check each season), state from location, suggestions
   stateShapes.ts        # Simplified state outlines (us-atlas, public domain) for stateAt()
+  faq.ts                # Help Center Q&A (plain text) + searchFaq
+  telemetry.ts          # Trouble-signal throttle + device summary (components/telemetry-client.ts sends them)
   install.ts            # Add-to-home-screen: platform from user agent (iOS/Android/in-app browser), dismiss window
   setup.ts              # "Get set up" checklist steps (components/SetupChecklist on Home)
   home.ts               # Season status, management calendar, next actions for Home
@@ -113,7 +116,7 @@ tests/                  # node:test unit tests for lib/ logic
 - Dog tracks (`public.dog_tracks`): imported from GPX after a hunt (online only), one row per dog,
   `points` = `[lng, lat, unixSeconds][]` thinned to ≥4 s apart (max 3000). Distance skips jumps faster
   than 18 m/s; "moving" = ≥0.6 m/s. The hunt page is `/hunt?id=` (static, so it's cached for offline).
-- Public routes are `/`, `/login`, `/demo`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);
+- Public routes are `/`, `/login`, `/demo`, `/help`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);
   everything else requires sign-in and redirects to `/login?next=…`.
 - Waitlist (`public.waitlist`): anon may INSERT only; no select policy, so the list is only visible in
   the Supabase dashboard. Duplicate emails (23505) are treated as "already on the list".
@@ -131,6 +134,10 @@ tests/                  # node:test unit tests for lib/ logic
   the open session (sessionStorage). Home is the landing page; Field stays one tap away.
 - Install banner (components/InstallBanner on Home): phones only, hidden when running standalone or for 14 days after
   "Not now"; Android uses beforeinstallprompt when offered; iOS steps say to sign in with the 6-digit code.
+- Support & admin: `support_tickets` (anyone inserts; sender or platform admin reads), `client_events` (trouble signals:
+  error, stuck_upload, auth_failed, setup, offline; insert-only for the app, admins read; throttled 25/session, once
+  each), `platform_admins` (added only via SQL editor) with `is_platform_admin()`, admin select policies on all tables,
+  `admin_users()` RPC and `admin_access_log`. Never add an API path that grants admin.
 - Print: app chrome (Nav header/bottom bar, QueueSync strip) is `print:hidden`; reports print cleanly to PDF.
 
 ## Commands

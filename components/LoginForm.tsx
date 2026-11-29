@@ -1,5 +1,6 @@
 "use client";
 
+import { reportEvent } from "./telemetry-client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -39,7 +40,10 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
       options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}` },
     });
     setBusy(false);
-    if (error) setError(friendlyAuthError(error.message, "send"));
+    if (error) {
+      setError(friendlyAuthError(error.message, "send"));
+      reportEvent("auth_failed", `send: ${error.message}`);
+    }
     else {
       setSent(true);
       setShowCode(false);
@@ -54,7 +58,10 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
     const sb = createClient();
     const { error } = await sb.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
     setBusy(false);
-    if (error) setError(friendlyAuthError(error.message, "verify"));
+    if (error) {
+      setError(friendlyAuthError(error.message, "verify"));
+      reportEvent("auth_failed", `verify: ${error.message}`);
+    }
     else router.replace(safeNext);
   }
 

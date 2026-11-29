@@ -172,6 +172,48 @@ export type DogTrackRow = {
 
 export type WaitlistRole = "owner" | "manager" | "dog_man" | "other";
 
+export type SupportTopic = "question" | "problem" | "idea" | "account" | "research" | "other";
+
+export type SupportTicketRow = {
+  id: string;
+  created_at: string;
+  user_id: string | null;
+  name: string | null;
+  email: string;
+  property_id: string | null;
+  topic: SupportTopic;
+  message: string;
+  page: string | null;
+  device: string | null;
+  status: "new" | "open" | "answered" | "closed";
+  admin_notes: string | null;
+};
+
+export type ClientEventKind = "error" | "stuck_upload" | "auth_failed" | "setup" | "offline";
+
+export type ClientEventRow = {
+  id: string;
+  created_at: string;
+  user_id: string | null;
+  property_id: string | null;
+  kind: ClientEventKind;
+  message: string | null;
+  page: string | null;
+  device: string | null;
+  detail: Record<string, unknown> | null;
+};
+
+export type PlatformAdminRow = { user_id: string; role: "admin" | "support" | "research"; created_at: string };
+
+export type AdminAccessLogRow = {
+  id: string;
+  at: string;
+  admin_id: string;
+  action: string;
+  property_id: string | null;
+  detail: Record<string, unknown> | null;
+};
+
 export type WaitlistRow = {
   id: string;
   name: string;
@@ -209,6 +251,10 @@ export type Database = {
       gps_marks: Table<GpsMarkRow, "property_id" | "type" | "lat" | "lng" | "season">;
       covey_counts: Table<CoveyCountRow, "property_id" | "season", "estimated_birds">;
       waitlist: Table<WaitlistRow, "name" | "email">;
+      support_tickets: Table<SupportTicketRow, "email" | "message">;
+      client_events: Table<ClientEventRow, "kind">;
+      platform_admins: Table<PlatformAdminRow, "user_id">;
+      admin_access_log: Table<AdminAccessLogRow, "action">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
     };
     Views: { [_ in never]: never };
@@ -217,6 +263,8 @@ export type Database = {
       property_member_list: { Args: { p_property: string }; Returns: MemberListRow[] };
       clear_hunt_data: { Args: { p_property: string }; Returns: undefined };
       transfer_ownership: { Args: { p_property: string; p_new_owner: string }; Returns: undefined };
+      is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      admin_users: { Args: Record<PropertyKey, never>; Returns: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] };
       member_role: { Args: { p_property: string }; Returns: string | null };
     };
     Enums: { [_ in never]: never };

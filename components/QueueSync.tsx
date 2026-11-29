@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { flushOutbox, loadOutbox, QUEUE_EVENT, type Op } from "@/lib/outbox";
 import type { Supabase } from "@/lib/supabase/client";
 import { useProperty } from "./PropertyProvider";
+import { reportEvent } from "./telemetry-client";
 
 const RETRY_MS = 20_000;
 
@@ -82,8 +83,13 @@ export default function QueueSync() {
     return () => clearInterval(t);
   }, [flush, pending]);
 
-  if (pending === 0 && online) return null;
+  // Uploads the server keeps rejecting are a support problem: report each one once.
+  useEffect(() => {
+    for (const o of ops) if (o.lastError) reportEvent("stuck_upload", o.lastError, { table: o.table, kind: o.kind });
+  }, [ops]);
+
   const rejected = ops.filter((o) => o.lastError);
+  if (pending === 0 && online) return null;
 
   return (
     <div
