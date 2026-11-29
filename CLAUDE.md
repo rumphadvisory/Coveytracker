@@ -38,12 +38,13 @@ app/
     counts/page.tsx     # Fall covey count surveys
     harvest/page.tsx    # Harvest budget calculator
     season/page.tsx     # Season dashboard
+    habitat/page.tsx    # Habitat work log: fire, mowing, discing, food plots…; draw area or pick course/parcel; burn rotation; plan
     report/page.tsx     # Weekly / monthly / season report vs same dates last year: PDF (print), copy text, YOY CSV
     boundaries/page.tsx # Property parcels + course outlines: upload KML/KMZ/GPX/GeoJSON, paste points, draw
     manage/page.tsx     # Dogs, courses, property, team, danger zone
 components/
   PropertyProvider.tsx  # Current user/property/role/dogs/courses context (useProperty)
-  Nav.tsx               # Top nav (desktop) + bottom bar & "More" sheet (mobile)
+  Nav.tsx               # Sections (top bar on tablet/desktop, bottom bar on phones) + the active section's sub-tabs
   HuntWizard.tsx        # 5-step hunt form
   MapView.tsx           # Leaflet wrapper (client-only; load with next/dynamic ssr:false)
   QueueSync.tsx         # Background uploads of the outbox + offline/pending status strip (useOutbox)
@@ -80,6 +81,8 @@ lib/
   install.ts            # Add-to-home-screen: platform from user agent (iOS/Android/in-app browser), dismiss window
   setup.ts              # "Get set up" checklist steps (components/SetupChecklist on Home)
   home.ts               # Season status, management calendar, next actions for Home
+  nav.ts                # SECTIONS: Home, Hunt, Conserve, Season, Manage and their sub-tabs; sectionFor(path)
+  habitat.ts            # Habitat kinds, acres, season totals, burn rotation by course, burned share, plan
   insights.ts           # Season → management decisions (best course, harvest pressure, trend, reproduction, dogs, hunt quality)
   demoData.ts           # Seeded sample plantation for /demo
 public/sw.js            # Service worker: network-first pages, cache-first static assets/fonts, saved USGS tiles
@@ -161,6 +164,12 @@ tests/                  # node:test unit tests for lib/ logic
   property_id = this property (home dogs + quick guests with `guest_owner`) + `property_guest_dogs` (brought from
   another kennel); guests carry `_guest` client-side. Career stats only via `dog_career()` (kennel members);
   `move_dog()` moves a dog and its record; `add_kennel_member()` by email. Merge folds the source home kennel in.
+- Navigation: five sections in lib/nav.ts follow the year (Hunt, Conserve, Season, Manage, plus Home). Pages keep
+  their own URLs (offline caching depends on it); a new page must be added to a section's items. Admin-only tabs
+  use `adminOnly`. Weather has no top-level tab: Home, Hunt forecast (/weather) and pages that need it show it.
+- Habitat work (`public.habitat_work`): one row per job (kind burn|mow|disc|food_plot|timber|herbicide|predator|water|other,
+  status done|planned, date/season, acres, optional `area` (BoundaryShape[]), lat/lng, parcel_id, course_id). Inserts and
+  "mark done" go through the outbox. Belongs to the land: merge_properties/split_parcel wrap `*_inner` and move it too.
 - Print: app chrome (Nav header/bottom bar, QueueSync strip) is `print:hidden`; reports print cleanly to PDF.
 
 ## Commands

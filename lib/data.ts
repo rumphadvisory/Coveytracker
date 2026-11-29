@@ -1,7 +1,7 @@
 // Query helpers. All reads are scoped to a property and filtered further by RLS.
 import type { Supabase } from "@/lib/supabase/client";
 import { queuedRows } from "@/lib/outbox";
-import type { CoveyCountRow, DogRunRow, GpsMarkRow, HuntRow, HuntWithRuns } from "@/types/database";
+import type { CoveyCountRow, DogRunRow, GpsMarkRow, HabitatWorkRow, HuntRow, HuntWithRuns } from "@/types/database";
 
 export const ALL = "all";
 
@@ -103,6 +103,22 @@ export function pendingMarks(propertyId: string, season?: string): Pending<GpsMa
   return queuedRows<GpsMarkRow>(propertyId, "gps_marks")
     .filter((m) => inSeason(m, season))
     .map((m) => ({ ...m, _pending: true }));
+}
+
+/** Every habitat entry for a property (small: a few dozen a year). */
+export async function fetchHabitat(sb: Supabase, propertyId: string): Promise<HabitatWorkRow[]> {
+  const { data, error } = await sb
+    .from("habitat_work")
+    .select("*")
+    .eq("property_id", propertyId)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as HabitatWorkRow[];
+}
+
+export function pendingHabitat(propertyId: string): Pending<HabitatWorkRow>[] {
+  return queuedRows<HabitatWorkRow>(propertyId, "habitat_work").map((h) => ({ ...h, created_at: h.created_at ?? new Date().toISOString(), _pending: true }));
 }
 
 /** Server rows plus queued ones, without duplicates (a row can be in both mid-upload). */

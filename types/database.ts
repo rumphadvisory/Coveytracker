@@ -189,6 +189,27 @@ export type DogTrackRow = {
   created_at: string;
 }
 
+export type HabitatKind = "burn" | "mow" | "disc" | "food_plot" | "timber" | "herbicide" | "predator" | "water" | "other";
+
+export type HabitatWorkRow = {
+  id: string;
+  property_id: string;
+  date: string;
+  season: string;
+  kind: HabitatKind;
+  status: "done" | "planned";
+  acres: number | null;
+  /** The worked area (same shape format as boundaries), if drawn or taken from a course/parcel. */
+  area: BoundaryShape[] | null;
+  lat: number | null;
+  lng: number | null;
+  parcel_id: string | null;
+  course_id: string | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
 export type WaitlistRole = "owner" | "manager" | "dog_man" | "other";
 
 export type SupportTopic = "question" | "problem" | "idea" | "account" | "research" | "other";
@@ -279,6 +300,7 @@ export type Database = {
       kennels: Table<KennelRow, "name">;
       kennel_members: Table<KennelMemberRow, "kennel_id" | "user_id">;
       property_guest_dogs: Table<PropertyGuestDogRow, "property_id" | "dog_id">;
+      habitat_work: Table<HabitatWorkRow, "property_id" | "season" | "kind">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
     };
     Views: { [_ in never]: never };
