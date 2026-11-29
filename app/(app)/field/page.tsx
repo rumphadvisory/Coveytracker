@@ -379,6 +379,7 @@ export default function FieldPage() {
                     className="min-h-[56px] rounded-2xl border-2 border-contact/30 bg-contact/5 px-3 text-base font-semibold text-contact active:bg-contact active:text-white"
                   >
                     {d.name}
+                    {d._guest && <span className="block text-[11px] font-normal opacity-80">guest</span>}
                   </button>
                 ))}
               </div>

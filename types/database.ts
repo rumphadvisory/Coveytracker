@@ -40,6 +40,8 @@ export type PropertyRow = {
   boundary: BoundaryShape[] | null;
   /** Confirmed quail season (null until set; absent before the migration runs). */
   hunting_season?: HuntingSeason | null;
+  /** The property's home kennel (its own dogs). */
+  kennel_id?: string | null;
   owner_id: string;
   created_at: string;
 }
@@ -63,11 +65,24 @@ export type PropertyInviteRow = {
 
 export type DogRow = {
   id: string;
-  property_id: string;
+  /** Home property (null for a dog in a personal kennel). Dogs belong to a kennel, not the land. */
+  property_id: string | null;
   name: string;
   active: boolean;
   created_at: string;
+  /** The dog's kennel (null for a quick-added guest). Absent before the kennels migration. */
+  kennel_id?: string | null;
+  /** Whose dog a quick-added guest is, e.g. "J. Smith". */
+  guest_owner?: string | null;
+  /** Client-side: on this property's roster as a guest (quick-added or brought from another kennel). */
+  _guest?: boolean;
 }
+
+export type KennelRow = { id: string; name: string; created_by: string | null; created_at: string };
+export type KennelRole = "owner" | "manager" | "member";
+export type KennelMemberRow = { kennel_id: string; user_id: string; role: KennelRole; created_at: string };
+export type PropertyGuestDogRow = { property_id: string; dog_id: string; added_by: string | null; created_at: string };
+export type DogCareerRow = { season: string; property_name: string; hunts: number; contacts: number; hours: number; miles: number };
 
 export type CourseRow = {
   id: string;
@@ -246,7 +261,7 @@ export type Database = {
       properties: Table<PropertyRow, "name">;
       property_members: Table<PropertyMemberRow, "property_id" | "user_id" | "role">;
       property_invites: Table<PropertyInviteRow, "property_id" | "email" | "role">;
-      dogs: Table<DogRow, "property_id" | "name">;
+      dogs: Table<DogRow, "name">;
       courses: Table<CourseRow, "property_id" | "name">;
       hunts: Table<
         HuntRow,
@@ -261,6 +276,9 @@ export type Database = {
       client_events: Table<ClientEventRow, "kind">;
       platform_admins: Table<PlatformAdminRow, "user_id">;
       admin_access_log: Table<AdminAccessLogRow, "action">;
+      kennels: Table<KennelRow, "name">;
+      kennel_members: Table<KennelMemberRow, "kennel_id" | "user_id">;
+      property_guest_dogs: Table<PropertyGuestDogRow, "property_id" | "dog_id">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
     };
     Views: { [_ in never]: never };
@@ -271,6 +289,10 @@ export type Database = {
       transfer_ownership: { Args: { p_property: string; p_new_owner: string }; Returns: undefined };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       merge_properties: { Args: { p_target: string; p_source: string }; Returns: undefined };
+      kennel_member_list: { Args: { p_kennel: string }; Returns: { user_id: string; email: string; role: KennelRole }[] };
+      add_kennel_member: { Args: { p_kennel: string; p_email: string; p_role?: string }; Returns: undefined };
+      dog_career: { Args: { p_dog: string }; Returns: DogCareerRow[] };
+      move_dog: { Args: { p_dog: string; p_kennel: string }; Returns: undefined };
       split_parcel: { Args: { p_property: string; p_parcel: string; p_name: string; p_courses?: string[] }; Returns: string };
       admin_users: { Args: Record<PropertyKey, never>; Returns: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] };
       member_role: { Args: { p_property: string }; Returns: string | null };

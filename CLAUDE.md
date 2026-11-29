@@ -30,7 +30,8 @@ app/
     log/page.tsx        # Hunt logger wizard (?from=field pre-fills from the field session)
     hunts/page.tsx      # Hunt list with filters (each links to /hunt?id=…)
     hunt/page.tsx       # One hunt: map (course, marks, Garmin dog tracks), summary, dogs vs season, timeline, GPX upload
-    dogs/page.tsx       # Dog performance
+    dogs/page.tsx       # Dog performance on this property's ground (guests marked)
+    kennels/page.tsx    # Kennels: my kennels, dogs, career stats (kennel only), bring dogs to a property, move dogs, people
     courses/page.tsx    # Course stats
     weather/page.tsx    # Weather dashboard + scenting + hunt advisor
     map/page.tsx        # Leaflet satellite map (realtime marks)
@@ -72,6 +73,7 @@ lib/
   regulations.ts        # Quail seasons by state (hand-maintained, sourced; re-check each season), state from location, suggestions
   stateShapes.ts        # Simplified state outlines (us-atlas, public domain) for stateAt()
   parcels.ts            # Farm → parcels → courses: farmParcels (by parcel_id or outline), parcelAt, parcel ids, statuses
+  kennels.ts            # careerSummary over dog_career() rows
   admin.ts              # Command center roll-ups: account summaries, users, drop-offs, grouped trouble, overview, invite email
   faq.ts                # Help Center Q&A (plain text) + searchFaq
   telemetry.ts          # Trouble-signal throttle + device summary (components/telemetry-client.ts sends them)
@@ -154,6 +156,11 @@ tests/                  # node:test unit tests for lib/ logic
   `admin_users()` RPC and `admin_access_log`. Never add an API path that grants admin. /admin checks
   `is_platform_admin()`, logs "open command center" and each "view account"; the More menu shows it to admins only.
   Replies and beta invites open the admin's email (mailto) until app email is set up; waitlist.invited_at tracks invites.
+- Kennels: dogs belong to a kennel (`dogs.kennel_id`), not the land. Each property has a home kennel
+  (`properties.kennel_id`, auto-created; owners/managers synced as kennel owners/managers). Roster = dogs with
+  property_id = this property (home dogs + quick guests with `guest_owner`) + `property_guest_dogs` (brought from
+  another kennel); guests carry `_guest` client-side. Career stats only via `dog_career()` (kennel members);
+  `move_dog()` moves a dog and its record; `add_kennel_member()` by email. Merge folds the source home kennel in.
 - Print: app chrome (Nav header/bottom bar, QueueSync strip) is `print:hidden`; reports print cleanly to PDF.
 
 ## Commands

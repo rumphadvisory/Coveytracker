@@ -181,6 +181,13 @@ export const FAQ: FaqSection[] = [
         a: "An owner can split it off in Manage → Parcels → Split off. It becomes its own property with its courses, the hunts on them, and the marks, scouting and counts on it: the birds stay with the land. Dogs stay with their owner, keeping one record across every property they hunt. Then invite the new owner and hand it over with the key in Team.",
       },
       {
+        id: "kennels",
+        q: "Whose dogs are they? What about guest dogs?",
+        a: "Dogs belong to a kennel, not the land: your farm has its kennel, and a dog man can keep his own string. A dog keeps one record wherever it hunts, and its career stats are only visible to its kennel. Add a visiting dog as a guest in Manage → Dogs, or bring dogs from your own string to a property on the Kennels page.",
+        href: "/kennels",
+        linkText: "Open Kennels",
+      },
+      {
         id: "multi",
         q: "Can I manage more than one property?",
         a: "Yes. Add another property from Manage, and switch between them at the top of the screen. Tap the star to choose which one opens by default.",

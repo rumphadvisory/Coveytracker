@@ -187,6 +187,16 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       setKnownDogs(names);
       writeCache("dog-names", names);
     }
+    // Guest dogs: dogs from another kennel brought to hunt here (absent before the kennels migration).
+    let roster: DogRow[] = (d.data ?? []).map((x) => (x.guest_owner ? { ...x, _guest: true } : x));
+    if (!d.error) {
+      const links = await sb.from("property_guest_dogs").select("dog_id").eq("property_id", propertyId);
+      const ids = (links.data ?? []).map((l) => l.dog_id).filter((id) => !roster.some((x) => x.id === id));
+      if (ids.length) {
+        const guests = await sb.from("dogs").select("*").in("id", ids).order("name");
+        if (guests.data) roster = [...roster, ...guests.data.map((g) => ({ ...g, _guest: true }))];
+      }
+    }
     if (d.error || c.error) {
       // Offline: fall back to the last roster this phone saw.
       const cached = readCache<{ dogs: DogRow[]; courses: CourseRow[] }>(`roster:${propertyId}`);
@@ -196,9 +206,9 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       }
       return;
     }
-    setDogs(d.data ?? []);
+    setDogs(roster);
     setCourses(c.data ?? []);
-    writeCache(`roster:${propertyId}`, { dogs: d.data ?? [], courses: c.data ?? [] });
+    writeCache(`roster:${propertyId}`, { dogs: roster, courses: c.data ?? [] });
   }, [sb, propertyId]);
 
   useEffect(() => {
