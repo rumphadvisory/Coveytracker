@@ -6,7 +6,9 @@ export type Role = "owner" | "manager" | "handler";
 /** [longitude, latitude] — GeoJSON order. */
 export type LngLat = [number, number];
 /** A named area: first ring is the outline, any further rings are holes. */
-export type BoundaryShape = { name: string; rings: LngLat[][] };
+export type ParcelStatus = "active" | "development" | "not_hunted";
+/** A named outline. On properties these are the farm's parcels (id + status); on courses, the course outline. */
+export type BoundaryShape = { name: string; rings: LngLat[][]; id?: string; status?: ParcelStatus };
 /** covey / contact from hunts and scouting; scout = a habitat or property note from Scout. */
 export type MarkType = "covey" | "contact" | "scout";
 
@@ -74,6 +76,8 @@ export type CourseRow = {
   acres: number | null;
   /** Course outline (usually one area; null until outlined). */
   boundary: BoundaryShape[] | null;
+  /** Parcel of the farm this course is on (properties.boundary[].id, or its name for older parcels). */
+  parcel_id?: string | null;
   created_at: string;
 }
 
@@ -266,6 +270,7 @@ export type Database = {
       clear_hunt_data: { Args: { p_property: string }; Returns: undefined };
       transfer_ownership: { Args: { p_property: string; p_new_owner: string }; Returns: undefined };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      merge_properties: { Args: { p_target: string; p_source: string }; Returns: undefined };
       admin_users: { Args: Record<PropertyKey, never>; Returns: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] };
       member_role: { Args: { p_property: string }; Returns: string | null };
     };

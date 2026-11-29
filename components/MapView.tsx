@@ -106,6 +106,10 @@ export interface MapArea {
   shapes: BoundaryShape[];
   /** Property outlines are drawn as a heavy line with no fill; courses get a light fill. */
   kind: "property" | "course" | "preview";
+  /** Label each shape with this area's label even for a single property outline (farm parcels). */
+  showLabel?: boolean;
+  /** Fill opacity override (e.g. a light status tint on parcels). */
+  fillOpacity?: number;
 }
 
 /** Text label for an area, built with textContent (names are user input). */
@@ -194,6 +198,7 @@ export default function MapView({
       areasLayer.current.clearLayers();
       for (const a of areas) {
         for (const shp of a.shapes) {
+          if (!shp.rings?.[0]?.length) continue; // a parcel named but not outlined yet
           const rings = shp.rings.map((r) => r.map(([lng, lat]) => [lat, lng] as [number, number]));
           rings[0]?.forEach((p) => areaPts.push(p));
           const poly = Lf.polygon(rings, {
@@ -201,11 +206,11 @@ export default function MapView({
             weight: a.kind === "property" ? 4 : 2.5,
             dashArray: a.kind === "preview" ? "8 6" : undefined,
             fillColor: a.color,
-            fillOpacity: a.kind === "property" ? 0 : 0.12,
+            fillOpacity: a.fillOpacity ?? (a.kind === "property" ? 0 : 0.12),
             interactive: false,
           }).addTo(areasLayer.current);
-          if (a.kind !== "property" || a.shapes.length > 1)
-            poly.bindTooltip(labelNode(a.kind === "property" ? shp.name : a.label), {
+          if (a.kind !== "property" || a.shapes.length > 1 || a.showLabel)
+            poly.bindTooltip(labelNode(a.kind === "property" && !a.showLabel ? shp.name : a.label), {
               permanent: true,
               direction: "center",
               className: "ct-area-label",

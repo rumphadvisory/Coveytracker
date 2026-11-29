@@ -1,6 +1,8 @@
 "use client";
 
 import SeasonSettings from "@/components/SeasonSettings";
+import ParcelsManager from "@/components/ParcelsManager";
+import CombineProperties from "@/components/CombineProperties";
 import { seasonForDate, todayISO } from "@/lib/seasons";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -24,7 +26,7 @@ function Section({ title, icon, children }: { title: string; icon: string; child
 }
 
 export default function ManagePage() {
-  const { sb, user, property, role, canManage, isOwner, dogs, courses, reloadRoster, reloadMemberships } = useProperty();
+  const { sb, user, property, role, canManage, isOwner, dogs, courses, memberships, reloadRoster, reloadMemberships } = useProperty();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -269,6 +271,18 @@ export default function ManagePage() {
             <Icon name="add_home_work" /> Add another property
           </Link>
         </Section>
+
+        <div id="parcels" className="scroll-mt-24">
+          <Section title="Parcels" icon="layers">
+            <ParcelsManager />
+          </Section>
+        </div>
+
+        {isOwner && memberships.some((m) => m.role === "owner" && m.property.id !== property.id) && (
+          <Section title="Combine into one farm" icon="merge">
+            <CombineProperties />
+          </Section>
+        )}
 
         <div id="season" className="scroll-mt-24">
           <Section title="Hunting season" icon="event">
