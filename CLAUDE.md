@@ -121,7 +121,9 @@ tests/                  # node:test unit tests for lib/ logic
   (moves dogs with same-name merge, courses, hunts, marks, counts, tracks, members, invites; deletes source).
   `split_parcel(p_property, p_parcel, p_name, p_courses)` reverses it: the parcel becomes a new property owned by
   the caller with its courses, their hunts (+ runs, tracks), and marks/counts on those courses or inside the outline
-  (`point_in_ring`); dogs in moved records are copied. Hand-over is then invite + transfer_ownership. Course acres
+  (`point_in_ring`). Dogs are never moved or copied: they belong to their owner, not the land; a dogs policy lets
+  members see dogs that hunted on their property, and PropertyProvider's dogName falls back to every visible dog.
+  Hand-over is then invite + transfer_ownership. Course acres
   are recalculated from the outline on save. Field Mode preselects the course containing the GPS fix.
 - Popups, tooltips and other user text in Leaflet: build DOM with `textContent`, never innerHTML
   (tooltips get an HTMLElement, not a string).

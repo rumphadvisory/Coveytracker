@@ -78,7 +78,7 @@ export default function ParcelsManager() {
     const name = splitName.trim() || p.name;
     if (
       !confirm(
-        `Split "${p.name}" off into its own property, "${name}"?\n\nIts ${p.courses.length} course${p.courses.length === 1 ? "" : "s"}, the hunts on them, and the marks, scouting and covey counts on those courses or inside its outline move to the new property. Dogs in those records are copied over; ${property.name} keeps its own.\n\nYou'll own the new property and can invite the new owner and hand it over in its Team section.`,
+        `Split "${p.name}" off into its own property, "${name}"?\n\nIts ${p.courses.length} course${p.courses.length === 1 ? "" : "s"}, the hunts on them, and the marks, scouting and covey counts on those courses or inside its outline move to the new property. Dogs stay with their owner: the hunts keep each dog's record, and the new property can see the dogs that hunted there.\n\nYou'll own the new property and can invite the new owner and hand it over in its Team section.`,
       )
     )
       return;
@@ -154,7 +154,7 @@ export default function ParcelsManager() {
                 <div className="mt-2 space-y-2 rounded-lg bg-sand p-2.5 text-xs">
                   <p>
                     Break <strong>{s.name}</strong> off into its own property (for example after an inheritance or a sale). Its courses, their
-                    hunts, and the marks, scouting and counts on it move with it. Counts with no course or location stay with the farm.
+                    hunts, and the marks, scouting and counts on it move with it. Dogs stay with their owner. Counts with no course or location stay with the farm.
                   </p>
                   <label className="block">
                     <span className="label">New property name</span>

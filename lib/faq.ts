@@ -178,7 +178,7 @@ export const FAQ: FaqSection[] = [
       {
         id: "split",
         q: "What if a parcel is inherited, sold or leased separately?",
-        a: "An owner can split it off in Manage → Parcels → Split off. It becomes its own property with its courses, the hunts on them, and the marks, scouting and counts on it; dogs in those records are copied. Then invite the new owner and hand it over with the key in Team.",
+        a: "An owner can split it off in Manage → Parcels → Split off. It becomes its own property with its courses, the hunts on them, and the marks, scouting and counts on it: the birds stay with the land. Dogs stay with their owner, keeping one record across every property they hunt. Then invite the new owner and hand it over with the key in Team.",
       },
       {
         id: "multi",

@@ -120,8 +120,8 @@ $$;
 -- property and can then invite the new owner and hand it over (transfer_ownership). Moves the
 -- parcel's courses (p_courses = the courses the app shows on that parcel, plus any linked to it),
 -- the hunts on those courses with their dog runs and Garmin tracks, and the marks, scouting and
--- covey counts on those courses or inside the parcel's outline. Dogs that appear in the moved
--- records are copied to the new property (the farm keeps its own). Returns the new property id.
+-- covey counts on those courses or inside the parcel's outline. Dogs stay with their owner (the
+-- farm); see the policy below. Returns the new property id.
 create or replace function public.split_parcel(p_property uuid, p_parcel text, p_name text, p_courses uuid[] default '{}')
 returns uuid
 language plpgsql security definer set search_path = public
@@ -136,8 +136,6 @@ declare
   v_lng     double precision;
   v_courses uuid[];
   v_hunts   uuid[];
-  v_dog     record;
-  v_copy    uuid;
 begin
   if not public.is_owner(p_property) then
     raise exception 'Only an owner of the farm can split off a parcel';
@@ -185,19 +183,9 @@ begin
    where property_id = p_property and (course_id = any(v_courses) or public.point_in_ring(lat, lng, v_ring));
   update public.dog_tracks set property_id = v_new where property_id = p_property and hunt_id = any(v_hunts);
 
-  -- Dogs in the moved records get a copy on the new property; the moved records point at the copy.
-  for v_dog in
-    select d.id, d.name, d.active from public.dogs d
-     where d.property_id = p_property and d.id in (
-       select dog_id from public.dog_runs where hunt_id = any(v_hunts)
-       union select dog_id from public.gps_marks where property_id = v_new and dog_id is not null
-       union select dog_id from public.dog_tracks where property_id = v_new and dog_id is not null)
-  loop
-    insert into public.dogs (property_id, name, active) values (v_new, v_dog.name, v_dog.active) returning id into v_copy;
-    update public.dog_runs set dog_id = v_copy where dog_id = v_dog.id and hunt_id = any(v_hunts);
-    update public.gps_marks set dog_id = v_copy where dog_id = v_dog.id and property_id = v_new;
-    update public.dog_tracks set dog_id = v_copy where dog_id = v_dog.id and property_id = v_new;
-  end loop;
+  -- Dogs are not moved or copied: a dog belongs to its owner/kennel, not the land. Moved hunts keep
+  -- pointing at the same dog (one career record); the new property's team can see those dogs
+  -- through the "dogs that hunted here" policy below.
 
   -- The parcel is no longer part of the farm.
   update public.properties
@@ -210,6 +198,14 @@ begin
   return v_new;
 end;
 $$;
+
+-- Dogs belong to their owner, not the land: anyone on a property can see the dogs that have hunted
+-- there (guest dogs, or the farm's dogs on a parcel that was split off), so hunt history keeps names.
+drop policy if exists "members read dogs that hunted their property" on public.dogs;
+create policy "members read dogs that hunted their property" on public.dogs
+  for select using (exists (
+    select 1 from public.dog_runs r join public.hunts h on h.id = r.hunt_id
+     where r.dog_id = dogs.id and public.is_member(h.property_id)));
 
 revoke all on function public.split_parcel(uuid, text, text, uuid[]) from public;
 grant execute on function public.split_parcel(uuid, text, text, uuid[]) to authenticated;
