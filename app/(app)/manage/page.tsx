@@ -1,6 +1,8 @@
 "use client";
 
 import SeasonSettings from "@/components/SeasonSettings";
+import ParcelsManager from "@/components/ParcelsManager";
+import CombineProperties from "@/components/CombineProperties";
 import { seasonForDate, todayISO } from "@/lib/seasons";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -24,7 +26,23 @@ function Section({ title, icon, children }: { title: string; icon: string; child
 }
 
 export default function ManagePage() {
-  const { sb, user, property, role, canManage, isOwner, dogs, courses, reloadRoster, reloadMemberships } = useProperty();
+  const { sb, user, property, role, canManage, isOwner, dogs, courses, memberships, reloadRoster, reloadMemberships } = useProperty();
+  const [guestMode, setGuestMode] = useState(false);
+  const [guestOwner, setGuestOwner] = useState("");
+  const [kennelName, setKennelName] = useState<string | null>(null);
+  const [guestKennels, setGuestKennels] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const ids = [...new Set([property.kennel_id, ...dogs.filter((d) => d._guest && d.kennel_id).map((d) => d.kennel_id)].filter(Boolean))] as string[];
+    if (!ids.length) return;
+    sb.from("kennels")
+      .select("id,name")
+      .in("id", ids)
+      .then(({ data }) => {
+        const names = Object.fromEntries((data ?? []).map((k) => [k.id, k.name]));
+        if (property.kennel_id) setKennelName(names[property.kennel_id] ?? null);
+        setGuestKennels(names);
+      });
+  }, [sb, property.kennel_id, dogs]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -159,27 +177,68 @@ export default function ManagePage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Dogs" icon="pets">
+          <p className="text-sm text-bark">
+            {kennelName ? (
+              <>
+                Your dogs are in the <strong>{kennelName}</strong>. Dogs belong to their kennel, not the land, so each dog keeps one
+                record wherever it hunts.{" "}
+              </>
+            ) : null}
+            <Link href="/kennels" className="font-semibold text-forest underline">
+              Kennels
+            </Link>{" "}
+            has career stats and lets you bring dogs from your own string.
+          </p>
           {canManage && (
             <form
-              className="flex gap-2"
+              className="space-y-2"
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!dogName.trim()) return;
-                if (await run(sb.from("dogs").insert({ property_id: property.id, name: dogName.trim() }))) setDogName("");
+                const row: { property_id: string; name: string; guest_owner?: string } = { property_id: property.id, name: dogName.trim() };
+                if (guestMode && guestOwner.trim()) row.guest_owner = guestOwner.trim();
+                if (await run(sb.from("dogs").insert(row))) {
+                  setDogName("");
+                  setGuestOwner("");
+                }
               }}
             >
-              <input className="input" placeholder="Dog name" value={dogName} onChange={(e) => setDogName(e.target.value)} />
-              <button className="btn-primary" aria-label="Add dog">
-                <Icon name="add" />
+              <div className="flex gap-2">
+                <input className="input" placeholder={guestMode ? "Guest dog's name" : "Dog name"} value={dogName} onChange={(e) => setDogName(e.target.value)} />
+                <button className="btn-primary" aria-label={guestMode ? "Add guest dog" : "Add dog"}>
+                  <Icon name="add" />
+                </button>
+              </div>
+              {guestMode && (
+                <input className="input" placeholder="Whose dog? (e.g. J. Smith)" value={guestOwner} onChange={(e) => setGuestOwner(e.target.value)} />
+              )}
+              <button type="button" className="text-xs font-semibold text-forest" onClick={() => setGuestMode((g) => !g)}>
+                {guestMode ? "Add one of our dogs instead" : "+ Add a guest dog (someone else's)"}
               </button>
             </form>
           )}
           <ul className="divide-y divide-line">
             {dogs.length === 0 && <li className="py-2 text-sm text-bark">No dogs yet.</li>}
-            {dogs.map((d) => (
+            {dogs.map((d) => {
+              const lent = d._guest && !d.guest_owner;
+              return (
               <li key={d.id} className="flex items-center gap-2 py-2">
-                <span className={`flex-1 font-medium ${d.active ? "" : "text-bark line-through"}`}>{d.name}</span>
-                {canManage && (
+                <span className={`min-w-0 flex-1 font-medium ${d.active ? "" : "text-bark line-through"}`}>
+                  {d.name}
+                  {d._guest && (
+                    <span className="ml-1.5 rounded-full bg-sand-dark px-2 py-0.5 text-[11px] font-semibold text-bark">
+                      Guest{d.guest_owner ? ` · ${d.guest_owner}` : d.kennel_id && guestKennels[d.kennel_id] ? ` · ${guestKennels[d.kennel_id]}` : ""}
+                    </span>
+                  )}
+                </span>
+                {lent ? (
+                  <button
+                    className="btn-ghost min-h-0 py-1 text-xs"
+                    onClick={() => run(sb.from("property_guest_dogs").delete().eq("property_id", property.id).eq("dog_id", d.id))}
+                  >
+                    Remove guest
+                  </button>
+                ) : canManage && (
                   <>
                     <button
                       className="btn-ghost min-h-0 py-1 text-xs"
@@ -200,7 +259,8 @@ export default function ManagePage() {
                   </>
                 )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </Section>
 
@@ -269,6 +329,18 @@ export default function ManagePage() {
             <Icon name="add_home_work" /> Add another property
           </Link>
         </Section>
+
+        <div id="parcels" className="scroll-mt-24">
+          <Section title="Parcels" icon="layers">
+            <ParcelsManager />
+          </Section>
+        </div>
+
+        {isOwner && memberships.some((m) => m.role === "owner" && m.property.id !== property.id) && (
+          <Section title="Combine into one farm" icon="merge">
+            <CombineProperties />
+          </Section>
+        )}
 
         <div id="season" className="scroll-mt-24">
           <Section title="Hunting season" icon="event">

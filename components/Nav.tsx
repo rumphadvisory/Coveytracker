@@ -16,6 +16,7 @@ export const NAV_ITEMS = [
   { href: "/map", label: "Map", icon: "map", primary: true },
   { href: "/weather", label: "Weather", icon: "partly_cloudy_day" },
   { href: "/dogs", label: "Dogs", icon: "pets" },
+  { href: "/kennels", label: "Kennels", icon: "cottage" },
   { href: "/courses", label: "Courses", icon: "landscape" },
   { href: "/counts", label: "Covey Counts", icon: "hearing" },
   { href: "/harvest", label: "Harvest", icon: "speed" },

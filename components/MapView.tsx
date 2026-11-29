@@ -87,6 +87,8 @@ interface Props {
   tracks?: MapTrack[];
   /** Covey / contact legend (not useful on the boundaries screen). */
   showLegend?: boolean;
+  /** Zoom to these points ([lat, lng]) instead of the whole property (e.g. one parcel). */
+  focus?: [number, number][];
   /** Extra controls drawn over the map (bottom-left). */
   overlay?: React.ReactNode;
 }
@@ -106,6 +108,10 @@ export interface MapArea {
   shapes: BoundaryShape[];
   /** Property outlines are drawn as a heavy line with no fill; courses get a light fill. */
   kind: "property" | "course" | "preview";
+  /** Label each shape with this area's label even for a single property outline (farm parcels). */
+  showLabel?: boolean;
+  /** Fill opacity override (e.g. a light status tint on parcels). */
+  fillOpacity?: number;
 }
 
 /** Text label for an area, built with textContent (names are user input). */
@@ -143,6 +149,7 @@ export default function MapView({
   draft,
   onMapClick,
   tracks = [],
+  focus,
   showLegend = true,
   overlay,
 }: Props) {
@@ -175,8 +182,8 @@ export default function MapView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const latest = useRef({ marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks });
-  latest.current = { marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks };
+  const latest = useRef({ marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks, focus });
+  latest.current = { marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks, focus };
   const pointsRef = useRef<L.LatLngExpression[]>([]);
   const areaPointsRef = useRef<L.LatLngExpression[]>([]);
   const areasLayer = useRef<L.LayerGroup | null>(null);
@@ -194,6 +201,7 @@ export default function MapView({
       areasLayer.current.clearLayers();
       for (const a of areas) {
         for (const shp of a.shapes) {
+          if (!shp.rings?.[0]?.length) continue; // a parcel named but not outlined yet
           const rings = shp.rings.map((r) => r.map(([lng, lat]) => [lat, lng] as [number, number]));
           rings[0]?.forEach((p) => areaPts.push(p));
           const poly = Lf.polygon(rings, {
@@ -201,11 +209,11 @@ export default function MapView({
             weight: a.kind === "property" ? 4 : 2.5,
             dashArray: a.kind === "preview" ? "8 6" : undefined,
             fillColor: a.color,
-            fillOpacity: a.kind === "property" ? 0 : 0.12,
+            fillOpacity: a.fillOpacity ?? (a.kind === "property" ? 0 : 0.12),
             interactive: false,
           }).addTo(areasLayer.current);
-          if (a.kind !== "property" || a.shapes.length > 1)
-            poly.bindTooltip(labelNode(a.kind === "property" ? shp.name : a.label), {
+          if (a.kind !== "property" || a.shapes.length > 1 || a.showLabel)
+            poly.bindTooltip(labelNode(a.kind === "property" && !a.showLabel ? shp.name : a.label), {
               permanent: true,
               direction: "center",
               className: "ct-area-label",
@@ -303,9 +311,13 @@ export default function MapView({
     const Lf = leafletRef.current;
     const map = mapRef.current;
     if (!Lf || !map) return;
+    const { home, focus } = latest.current;
+    if (focus?.length) {
+      map.fitBounds(Lf.latLngBounds(focus).pad(0.15), { maxZoom: 16 });
+      return;
+    }
     // Outlines first: they define the property. Marks and the saved center are included too.
     const pts = [...areaPointsRef.current, ...pointsRef.current];
-    const { home } = latest.current;
     if (pts.length > 0) {
       const b = Lf.latLngBounds(pts);
       if (home) b.extend([home.lat, home.lng]);

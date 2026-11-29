@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import Icon from "@/components/Icon";
 import { useProperty } from "@/components/PropertyProvider";
 import { useHunts } from "@/components/useHunts";
@@ -9,7 +10,7 @@ import { currentSeason } from "@/lib/seasons";
 import { dogStats, fmtRate } from "@/lib/stats";
 
 export default function DogsPage() {
-  const { dogs } = useProperty();
+  const { dogs, property } = useProperty();
   const [season, setSeason] = useState(currentSeason());
   const { hunts, error } = useHunts(season);
 
@@ -21,6 +22,13 @@ export default function DogsPage() {
       <PageHeader title="Dog Performance" icon="pets">
         <SeasonSelect value={season} onChange={setSeason} allowAll />
       </PageHeader>
+      <p className="-mt-2 mb-3 text-sm text-bark">
+        How each dog did on {property.name}&apos;s ground. Career stats across every property are on{" "}
+        <Link href="/kennels" className="font-semibold text-forest underline">
+          Kennels
+        </Link>{" "}
+        for each dog&apos;s kennel.
+      </p>
       <ErrorNote error={error} />
       {hunts === null ? (
         <Loading />
@@ -43,6 +51,11 @@ export default function DogsPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
                     <span className="truncate font-semibold">{s.dog.name}</span>
+                    {s.dog._guest && (
+                      <span className="shrink-0 rounded-full bg-sand-dark px-2 py-0.5 text-[11px] font-semibold text-bark">
+                        Guest{s.dog.guest_owner ? ` · ${s.dog.guest_owner}` : ""}
+                      </span>
+                    )}
                     {!s.dog.active && <span className="pill">retired</span>}
                     <span className="ml-auto font-display text-xl tabular-nums text-contact">{s.contacts}</span>
                   </div>

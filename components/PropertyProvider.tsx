@@ -100,6 +100,7 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
   const [propertyId, setPropertyId] = useState<string | null>(null);
   const [dogs, setDogs] = useState<DogRow[]>([]);
   const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [knownDogs, setKnownDogs] = useState<Record<string, string>>(() => readCache<Record<string, string>>("dog-names") ?? {});
   const [error, setError] = useState<string | null>(null);
 
   const reloadMemberships = useCallback(async () => {
@@ -174,10 +175,28 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       setDogs(cachedNow.dogs);
       setCourses(cachedNow.courses);
     }
-    const [d, c] = await Promise.all([
+    const [d, c, known] = await Promise.all([
       sb.from("dogs").select("*").eq("property_id", propertyId).order("name"),
       sb.from("courses").select("*").eq("property_id", propertyId).order("name"),
+      // Every dog this user can see (their other properties' dogs, guest dogs, dogs that hunted
+      // here before a parcel was split off): names only, so hunt history never says "Unknown dog".
+      sb.from("dogs").select("id,name").limit(2000),
     ]);
+    if (!known.error && known.data) {
+      const names = Object.fromEntries(known.data.map((x) => [x.id, x.name]));
+      setKnownDogs(names);
+      writeCache("dog-names", names);
+    }
+    // Guest dogs: dogs from another kennel brought to hunt here (absent before the kennels migration).
+    let roster: DogRow[] = (d.data ?? []).map((x) => (x.guest_owner ? { ...x, _guest: true } : x));
+    if (!d.error) {
+      const links = await sb.from("property_guest_dogs").select("dog_id").eq("property_id", propertyId);
+      const ids = (links.data ?? []).map((l) => l.dog_id).filter((id) => !roster.some((x) => x.id === id));
+      if (ids.length) {
+        const guests = await sb.from("dogs").select("*").in("id", ids).order("name");
+        if (guests.data) roster = [...roster, ...guests.data.map((g) => ({ ...g, _guest: true }))];
+      }
+    }
     if (d.error || c.error) {
       // Offline: fall back to the last roster this phone saw.
       const cached = readCache<{ dogs: DogRow[]; courses: CourseRow[] }>(`roster:${propertyId}`);
@@ -187,9 +206,9 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       }
       return;
     }
-    setDogs(d.data ?? []);
+    setDogs(roster);
     setCourses(c.data ?? []);
-    writeCache(`roster:${propertyId}`, { dogs: d.data ?? [], courses: c.data ?? [] });
+    writeCache(`roster:${propertyId}`, { dogs: roster, courses: c.data ?? [] });
   }, [sb, propertyId]);
 
   useEffect(() => {
@@ -238,14 +257,14 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       activeDogs: dogs.filter((d) => d.active),
       courses,
       courseName: (id) => (id ? courseMap.get(id) ?? "Unknown course" : "No course"),
-      dogName: (id) => (id ? dogMap.get(id) ?? "Unknown dog" : "—"),
+      dogName: (id) => (id ? dogMap.get(id) ?? knownDogs[id] ?? "Unknown dog" : "—"),
       switchProperty,
       defaultPropertyId,
       setDefaultProperty,
       reloadRoster,
       reloadMemberships,
     };
-  }, [sb, user, memberships, propertyId, dogs, courses, switchProperty, defaultPropertyId, setDefaultProperty, reloadRoster, reloadMemberships]);
+  }, [sb, user, memberships, propertyId, dogs, courses, knownDogs, switchProperty, defaultPropertyId, setDefaultProperty, reloadRoster, reloadMemberships]);
 
   if (error) {
     return <div className="p-6 text-red-700">Couldn&apos;t load your properties: {error}</div>;

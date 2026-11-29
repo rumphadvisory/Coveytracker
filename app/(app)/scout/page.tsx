@@ -27,6 +27,7 @@ import {
   type NoteCategory,
 } from "@/lib/scouting";
 import { seasonForDate } from "@/lib/seasons";
+import { farmParcels, parcelAt } from "@/lib/parcels";
 import type { GpsMarkRow } from "@/types/database";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -53,6 +54,7 @@ const time = (iso: string) =>
 
 export default function ScoutPage() {
   const { sb, property, courses, courseName, dogName, canManage } = useProperty();
+  const farm = useMemo(() => farmParcels(property.boundary, courses), [property.boundary, courses]);
   const { marks: loaded, error: loadError, offline } = useMarks(ALL);
   const { ops, flush } = useOutbox();
   const [tab, setTab] = useState<Tab>("record");
@@ -67,6 +69,7 @@ export default function ScoutPage() {
   const [copied, setCopied] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const fixRef = useRef<Fix | null>(null);
+  const hereParcel = fix && farm.parcels.length > 1 ? parcelAt(farm.parcels, fix.lat, fix.lng) : undefined;
 
   useEffect(
     () =>
@@ -226,7 +229,14 @@ export default function ScoutPage() {
         {gpsBadge}
       </div>
       <p className="-mt-1 text-sm text-bark">
-        Map coveys and habitat on {property.name}. No hunt, dog or course needed, and it works with no signal.
+        Map coveys and habitat on {property.name}
+        {hereParcel ? (
+          <>
+            {" "}
+            (you&apos;re on <strong>{hereParcel.name}</strong>)
+          </>
+        ) : null}
+        . No hunt, dog or course needed, and it works with no signal.
       </p>
 
       {dbReady === false && (

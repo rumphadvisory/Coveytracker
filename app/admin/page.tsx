@@ -41,7 +41,7 @@ interface Data {
   invites: { property_id: string; email: string; role: string }[];
   users: AdminUser[];
   courses: { id: string; property_id: string; name: string; acres: number | null; boundary: AdminProperty["boundary"] }[];
-  dogs: { id: string; property_id: string; name: string; active: boolean }[];
+  dogs: { id: string; property_id: string | null; name: string; active: boolean }[];
   hunts: { id: string; property_id: string; date: string; season: string; created_by: string | null; total_coveys_seen: number | null; hours_spent: number | null; course_id: string | null }[];
   marks: { property_id: string; type: string; timestamp: string; created_by: string | null }[];
   counts: { property_id: string; season: string; date: string; coveys_heard: number | null; created_by: string | null }[];
@@ -135,7 +135,16 @@ function AdminApp() {
       ...data.marks.map((m) => ({ property_id: m.property_id, at: m.timestamp, user_id: m.created_by, kind: m.type === "scout" ? ("scout" as const) : ("mark" as const) })),
       ...data.counts.map((c) => ({ property_id: c.property_id, at: c.date, user_id: c.created_by, kind: "count" as const })),
     ];
-    const accounts = accountSummaries({ properties: data.properties, members: data.members, invites: data.invites, users: data.users, courses: data.courses, dogs: data.dogs, activity, season });
+    const accounts = accountSummaries({
+      properties: data.properties,
+      members: data.members,
+      invites: data.invites,
+      users: data.users,
+      courses: data.courses,
+      dogs: data.dogs.filter((d): d is typeof d & { property_id: string } => !!d.property_id),
+      activity,
+      season,
+    });
     return {
       activity,
       accounts,

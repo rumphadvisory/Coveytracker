@@ -172,7 +172,10 @@ export default function BoundariesPage() {
     const denied = () =>
       new Error("The change wasn't saved: only the property's owner or a manager can change outlines.");
     try {
-      const toProperty = items.filter((i) => i.assign === "property").map((i) => i.shape);
+      // New parcels get a stable id and start out active (status can be changed in Manage → Parcels).
+      const toProperty = items
+        .filter((i) => i.assign === "property")
+        .map((i) => ({ ...i.shape, id: i.shape.id ?? crypto.randomUUID(), status: i.shape.status ?? ("active" as const) }));
       if (toProperty.length) {
         const boundary = [...(property.boundary ?? []), ...toProperty];
         const patch: { boundary: BoundaryShape[]; lat?: number; lng?: number } = { boundary };
