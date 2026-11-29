@@ -38,6 +38,11 @@ export const FAQ: FaqSection[] = [
         linkText: "Join the waiting list",
       },
       {
+        id: "layout",
+        q: "How is the app organized?",
+        a: "Home is today's briefing. Then four sections follow the year: Hunt (start or log a hunt, hunts, courses, dogs, kennels, hunt forecast), Conserve (covey map, scouting, covey counts, habitat work, boundaries), Season (dashboard, harvest budget, reports) and Manage (property, parcels, team, help). Pick a section in the top bar or the bottom bar on a phone, then a page in the row of tabs under it.",
+      },
+      {
         id: "signin",
         q: "How do I sign in? There's no password.",
         a: "Enter your email and we send you a sign-in email with a link and a 6-digit code. Use either one. On the home-screen app, type the 6-digit code: the link opens in your browser instead of the app.",
@@ -117,6 +122,13 @@ export const FAQ: FaqSection[] = [
         a: "On the Map page, tap Save maps for offline while you're on Wi-Fi. The topo and aerial maps for your property are kept on the phone. Satellite imagery from Esri can't be saved offline under its terms, so the map switches to the saved maps when there's no signal.",
         href: "/map",
         linkText: "Open the map",
+      },
+      {
+        id: "habitat",
+        q: "How do I record a burn or other habitat work?",
+        a: "Conserve, then Habitat work. Pick the kind of work (prescribed fire, mowing, discing, food plot, timber, herbicide, predator control, water), Already done or Planned, the date, and where: draw the area on the map, choose a whole course or parcel, or just type the acres. It saves with no signal. Burn rotation shows when each course was last burned and how much of the property burned this season.",
+        href: "/habitat",
+        linkText: "Open Habitat work",
       },
     ],
   },

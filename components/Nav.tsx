@@ -3,33 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
-
-export const NAV_ITEMS = [
-  { href: "/home", label: "Home", icon: "home", primary: true },
-  { href: "/field", label: "Field", icon: "my_location", primary: true },
-  { href: "/scout", label: "Scout", icon: "explore", primary: true },
-  { href: "/log", label: "Log Hunt", icon: "edit_note" },
-  { href: "/hunts", label: "Hunts", icon: "list_alt" },
-  { href: "/map", label: "Map", icon: "map", primary: true },
-  { href: "/weather", label: "Weather", icon: "partly_cloudy_day" },
-  { href: "/dogs", label: "Dogs", icon: "pets" },
-  { href: "/kennels", label: "Kennels", icon: "cottage" },
-  { href: "/courses", label: "Courses", icon: "landscape" },
-  { href: "/counts", label: "Covey Counts", icon: "hearing" },
-  { href: "/harvest", label: "Harvest", icon: "speed" },
-  { href: "/boundaries", label: "Boundaries", icon: "polyline" },
-  { href: "/season", label: "Seasons", icon: "insights" },
-  { href: "/report", label: "Reports", icon: "summarize" },
-  { href: "/manage", label: "Manage", icon: "settings" },
-  { href: "/help", label: "Help", icon: "help" },
-] as const;
-
-function isActive(path: string, href: string) {
-  return path === href || path.startsWith(`${href}/`);
-}
+import { SECTIONS, activeHref, sectionFor, sectionItems } from "@/lib/nav";
 
 export default function Nav() {
   const path = usePathname();
@@ -49,11 +26,14 @@ export default function Nav() {
       } catch {}
     });
   }, [sb]);
-  const [moreOpen, setMoreOpen] = useState(false);
-
-  useEffect(() => setMoreOpen(false), [path]);
-
-  const secondaryActive = NAV_ITEMS.some((i) => !("primary" in i) && isActive(path, i.href));
+  const section = sectionFor(path);
+  const current = activeHref(path);
+  const tabs = sectionItems(section, isAdmin);
+  // Keep the open sub-tab in view on phones, where the row scrolls sideways.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tabsRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [current]);
 
   return (
     <>
@@ -93,88 +73,70 @@ export default function Nav() {
             )}
           </div>
         </div>
-        <nav className="mx-auto hidden max-w-6xl flex-wrap gap-1 px-4 pb-2 md:flex">
-          {NAV_ITEMS.map((i) => (
+        <nav aria-label="Sections" className="mx-auto hidden max-w-6xl gap-1 px-4 pb-2 md:flex">
+          {SECTIONS.map((sec) => (
             <Link
-              key={i.href}
-              href={i.href}
-              className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium ${
-                isActive(path, i.href) ? "bg-forest-light text-forest-dark" : "text-bark hover:bg-sand"
+              key={sec.key}
+              href={sec.href}
+              aria-current={sec.key === section.key ? "true" : undefined}
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold ${
+                sec.key === section.key ? "bg-forest text-white" : "text-bark hover:bg-sand"
               }`}
             >
-              <Icon name={i.icon} className="text-[18px]" />
-              {i.label}
+              <Icon name={sec.icon} className="text-[18px]" />
+              {sec.label}
             </Link>
           ))}
-          {isAdmin && (
-            <Link href="/admin" className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-sm font-medium text-white">
-              <Icon name="admin_panel_settings" className="text-[18px]" />
-              Admin
-            </Link>
-          )}
         </nav>
+        {tabs.length > 0 && (
+          <div className="border-t border-line/70">
+            <div
+              ref={tabsRef}
+              aria-label={`${section.label} pages`}
+              role="navigation"
+              className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden"
+            >
+              {tabs.map((t) => (
+                <Link
+                  key={t.href}
+                  href={t.href}
+                  aria-current={t.href === current ? "page" : undefined}
+                  className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-sm font-medium ${
+                    t.href === current ? "bg-forest-light text-forest-dark" : "text-bark hover:bg-sand"
+                  }`}
+                >
+                  <Icon name={t.icon} className="text-[17px]" />
+                  {t.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Mobile bottom bar */}
+      {/* Mobile bottom bar: the five sections */}
       <nav
+        aria-label="Sections"
         className="fixed inset-x-0 bottom-0 z-[1000] border-t border-line bg-white md:hidden print:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="grid grid-cols-5">
-          {NAV_ITEMS.filter((i) => "primary" in i).map((i) => (
-            <Link
-              key={i.href}
-              href={i.href}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${
-                isActive(path, i.href) ? "text-forest" : "text-bark"
-              }`}
-            >
-              <Icon name={i.icon} fill={isActive(path, i.href)} />
-              {i.label}
-            </Link>
-          ))}
-          <button
-            onClick={() => setMoreOpen((o) => !o)}
-            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${
-              moreOpen || secondaryActive ? "text-forest" : "text-bark"
-            }`}
-          >
-            <Icon name="menu" />
-            More
-          </button>
+          {SECTIONS.map((sec) => {
+            const on = sec.key === section.key;
+            return (
+              <Link
+                key={sec.key}
+                href={sec.href}
+                aria-current={on ? "true" : undefined}
+                className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-forest" : "text-bark"}`}
+              >
+                <Icon name={sec.icon} fill={on} />
+                {sec.label}
+              </Link>
+            );
+          })}
         </div>
       </nav>
-
-      {moreOpen && (
-        <div className="fixed inset-0 z-[999] bg-black/30 md:hidden" onClick={() => setMoreOpen(false)}>
-          <div
-            className="absolute inset-x-0 bottom-[60px] rounded-t-2xl bg-white p-4 shadow-xl"
-            style={{ marginBottom: "env(safe-area-inset-bottom)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="grid grid-cols-3 gap-2">
-              {NAV_ITEMS.filter((i) => !("primary" in i)).map((i) => (
-                <Link
-                  key={i.href}
-                  href={i.href}
-                  className={`flex flex-col items-center gap-1 rounded-xl p-3 text-xs font-medium ${
-                    isActive(path, i.href) ? "bg-forest-light text-forest-dark" : "text-ink hover:bg-sand"
-                  }`}
-                >
-                  <Icon name={i.icon} />
-                  {i.label}
-                </Link>
-              ))}
-              {isAdmin && (
-                <Link href="/admin" className="flex flex-col items-center gap-1 rounded-xl bg-ink p-3 text-xs font-medium text-white">
-                  <Icon name="admin_panel_settings" />
-                  Command center
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

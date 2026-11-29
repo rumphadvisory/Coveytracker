@@ -20,6 +20,7 @@ const LABELS: Record<Op["table"], [string, string]> = {
   hunts: ["hunt", "hunts"],
   dog_runs: ["dog run", "dog runs"],
   covey_counts: ["covey count", "covey counts"],
+  habitat_work: ["habitat entry", "habitat entries"],
 };
 
 /** "3 marks, 1 hunt" — counts new rows only (updates ride along with them). */

@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { fetchCounts, fetchMarks, pendingCounts, pendingMarks, withPending, type Pending } from "@/lib/data";
-import type { CoveyCountRow, GpsMarkRow } from "@/types/database";
+import { fetchCounts, fetchHabitat, fetchMarks, pendingCounts, pendingHabitat, pendingMarks, withPending, type Pending } from "@/lib/data";
+import type { CoveyCountRow, GpsMarkRow, HabitatWorkRow } from "@/types/database";
 import { useProperty } from "./PropertyProvider";
 import { useCachedQuery } from "./useCachedQuery";
 
@@ -28,4 +28,16 @@ export function useMarks(season: string) {
     [q.data, q.bump, property.id, season],
   );
   return { marks, error: q.error, offline: q.offline, reload: q.reload };
+}
+
+/** All habitat work for the property: cached copy first, then server; plus entries still on the phone. */
+export function useHabitat() {
+  const { sb, property } = useProperty();
+  const q = useCachedQuery(`habitat:${property.id}`, () => fetchHabitat(sb, property.id));
+  const work = useMemo<Pending<HabitatWorkRow>[] | null>(
+    () => (q.data ? withPending(q.data, pendingHabitat(property.id)) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q.data, q.bump, property.id],
+  );
+  return { work, error: q.error, offline: q.offline, reload: q.reload };
 }

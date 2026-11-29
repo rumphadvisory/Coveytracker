@@ -6,7 +6,7 @@
 // Uploads are idempotent: an insert that hits a duplicate-key error already landed on an
 // earlier attempt; updates can simply be repeated.
 
-export type OutboxTable = "gps_marks" | "hunts" | "dog_runs" | "covey_counts";
+export type OutboxTable = "gps_marks" | "hunts" | "dog_runs" | "covey_counts" | "habitat_work";
 type Row = { id: string } & Record<string, unknown>;
 
 interface OpBase {
