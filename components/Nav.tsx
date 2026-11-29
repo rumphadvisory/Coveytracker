@@ -93,7 +93,7 @@ export default function Nav() {
             )}
           </div>
         </div>
-        <nav className="mx-auto hidden max-w-6xl gap-1 overflow-x-auto px-4 pb-2 md:flex">
+        <nav className="mx-auto hidden max-w-6xl flex-wrap gap-1 px-4 pb-2 md:flex">
           {NAV_ITEMS.map((i) => (
             <Link
               key={i.href}
