@@ -37,6 +37,11 @@ export default function ParcelsManager() {
   useEffect(() => setShapes(property.boundary ?? []), [property.boundary]);
   useEffect(() => setAssign(initial), [initial]);
 
+  // Keys stay fixed while names are edited: an older parcel without an id is keyed by its saved name, so keying by
+  // the name being typed would remount the row on every keystroke (losing focus) and lose its acres and courses.
+  const savedKeys = useMemo(() => (property.boundary ?? []).map((s, i) => parcelKey(s, i)), [property.boundary]);
+  const keyOf = (s: BoundaryShape, i: number) => (!s.id && i < savedKeys.length ? savedKeys[i] : parcelKey(s, i));
+
   const dirty = JSON.stringify(shapes) !== JSON.stringify(property.boundary ?? []) || JSON.stringify(assign) !== JSON.stringify(initial);
   const edit = (i: number, patch: Partial<BoundaryShape>) => setShapes((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
@@ -46,7 +51,11 @@ export default function ParcelsManager() {
     setMsg(null);
     try {
       // Every parcel gets a stable id; courses pointing at an old key (the name) follow it.
-      const { boundary, renamed } = withParcelIds(shapes, () => crypto.randomUUID());
+      const { boundary } = withParcelIds(shapes, () => crypto.randomUUID());
+      const renamed: Record<string, string> = {};
+      shapes.forEach((s, i) => {
+        if (!s.id) renamed[keyOf(s, i)] = boundary[i].id as string;
+      });
       const keyNow = (k: string) => renamed[k] ?? k;
       if (JSON.stringify(boundary) !== JSON.stringify(property.boundary ?? [])) {
         const { error } = await sb.from("properties").update({ boundary: boundary.length ? boundary : null }).eq("id", property.id);
@@ -113,7 +122,7 @@ export default function ParcelsManager() {
       {shapes.length === 0 && <p className="text-sm text-bark">No parcels yet.</p>}
       <ul className="space-y-2">
         {shapes.map((s, i) => {
-          const key = parcelKey(s, i);
+          const key = keyOf(s, i);
           const p = parcels.find((x) => x.key === key);
           return (
             <li key={key} className="rounded-xl border border-line p-3">
@@ -193,7 +202,7 @@ export default function ParcelsManager() {
               >
                 <option value="">No parcel</option>
                 {shapes.map((s, i) => (
-                  <option key={parcelKey(s, i)} value={parcelKey(s, i)}>
+                  <option key={keyOf(s, i)} value={keyOf(s, i)}>
                     {s.name}
                   </option>
                 ))}
