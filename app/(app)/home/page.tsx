@@ -9,6 +9,7 @@ import { useProperty } from "@/components/PropertyProvider";
 import ScentingBadge from "@/components/ScentingBadge";
 import SeasonSettings from "@/components/SeasonSettings";
 import SetupChecklist from "@/components/SetupChecklist";
+import InstallBanner from "@/components/InstallBanner";
 import { useCachedQuery } from "@/components/useCachedQuery";
 import { useCounts, useMarks } from "@/components/useCounts";
 import { useHunts } from "@/components/useHunts";
@@ -124,6 +125,8 @@ export default function HomePage() {
           <Icon name="edit_note" /> Log hunt
         </Link>
       </div>
+
+      <InstallBanner />
 
       <SetupChecklist
         seasonConfirmed={eff.confirmed}

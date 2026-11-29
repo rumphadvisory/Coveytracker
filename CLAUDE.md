@@ -69,6 +69,7 @@ lib/
   report.ts             # Report windows, KPIs vs last year, courses/harvest/dogs/population, outlook, YOY + text/CSV
   regulations.ts        # Quail seasons by state (hand-maintained, sourced; re-check each season), state from location, suggestions
   stateShapes.ts        # Simplified state outlines (us-atlas, public domain) for stateAt()
+  install.ts            # Add-to-home-screen: platform from user agent (iOS/Android/in-app browser), dismiss window
   setup.ts              # "Get set up" checklist steps (components/SetupChecklist on Home)
   home.ts               # Season status, management calendar, next actions for Home
   insights.ts           # Season → management decisions (best course, harvest pressure, trend, reproduction, dogs, hunt quality)
@@ -128,6 +129,8 @@ tests/                  # node:test unit tests for lib/ logic
   suggested/default dates are used. Update the STATES table before each season (check each agency's page).
 - Default property: per device (`coveytracker:default-property`, survives sign-out); the property switched to stays for
   the open session (sessionStorage). Home is the landing page; Field stays one tap away.
+- Install banner (components/InstallBanner on Home): phones only, hidden when running standalone or for 14 days after
+  "Not now"; Android uses beforeinstallprompt when offered; iOS steps say to sign in with the 6-digit code.
 - Print: app chrome (Nav header/bottom bar, QueueSync strip) is `print:hidden`; reports print cleanly to PDF.
 
 ## Commands
