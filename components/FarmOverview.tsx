@@ -146,6 +146,7 @@ export default function FarmOverview({ hunts, marks, season }: { hunts: HuntWith
         home={property.lat != null && property.lng != null ? { lat: property.lat, lng: property.lng } : null}
         showLegend={false}
         fitKey={`farm|${property.id}|${sel?.key ?? "all"}`}
+        focus={sel?.hasOutline ? sel.shape.rings[0].map(([lng, lat]) => [lat, lng] as [number, number]) : undefined}
         onMapClick={(lat, lng) => {
           const p = parcelAt(parcels, lat, lng);
           if (p) pick(p.key);

@@ -87,6 +87,8 @@ interface Props {
   tracks?: MapTrack[];
   /** Covey / contact legend (not useful on the boundaries screen). */
   showLegend?: boolean;
+  /** Zoom to these points ([lat, lng]) instead of the whole property (e.g. one parcel). */
+  focus?: [number, number][];
   /** Extra controls drawn over the map (bottom-left). */
   overlay?: React.ReactNode;
 }
@@ -147,6 +149,7 @@ export default function MapView({
   draft,
   onMapClick,
   tracks = [],
+  focus,
   showLegend = true,
   overlay,
 }: Props) {
@@ -179,8 +182,8 @@ export default function MapView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const latest = useRef({ marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks });
-  latest.current = { marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks };
+  const latest = useRef({ marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks, focus });
+  latest.current = { marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks, focus };
   const pointsRef = useRef<L.LatLngExpression[]>([]);
   const areaPointsRef = useRef<L.LatLngExpression[]>([]);
   const areasLayer = useRef<L.LayerGroup | null>(null);
@@ -308,9 +311,13 @@ export default function MapView({
     const Lf = leafletRef.current;
     const map = mapRef.current;
     if (!Lf || !map) return;
+    const { home, focus } = latest.current;
+    if (focus?.length) {
+      map.fitBounds(Lf.latLngBounds(focus).pad(0.15), { maxZoom: 16 });
+      return;
+    }
     // Outlines first: they define the property. Marks and the saved center are included too.
     const pts = [...areaPointsRef.current, ...pointsRef.current];
-    const { home } = latest.current;
     if (pts.length > 0) {
       const b = Lf.latLngBounds(pts);
       if (home) b.extend([home.lat, home.lng]);

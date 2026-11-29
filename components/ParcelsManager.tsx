@@ -95,14 +95,14 @@ export default function ParcelsManager() {
             <li key={key} className="rounded-xl border border-line p-3">
               <div className="flex gap-2">
                 <input
-                  className="input flex-1 py-1.5 text-sm"
+                  className="input min-w-0 flex-1 py-1.5 text-sm"
                   aria-label="Parcel name"
                   value={s.name}
                   disabled={!canManage}
                   onChange={(e) => edit(i, { name: e.target.value })}
                 />
                 <select
-                  className="input w-auto py-1.5 text-sm"
+                  className="input w-[8.5rem] shrink-0 py-1.5 text-xs"
                   aria-label={`Status of ${s.name}`}
                   value={s.status ?? "active"}
                   disabled={!canManage}
