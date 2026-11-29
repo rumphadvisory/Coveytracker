@@ -118,7 +118,10 @@ tests/                  # node:test unit tests for lib/ logic
   older parcels); otherwise courses are placed by where their outline sits. Home shows FarmOverview (map of
   parcels, opens on the parcel you're standing in) when a farm has 2+ parcels; Manage → Parcels edits them.
   `merge_properties(p_target, p_source)` folds a property the caller owns into another as a parcel
-  (moves dogs with same-name merge, courses, hunts, marks, counts, tracks, members, invites; deletes source). Course acres
+  (moves dogs with same-name merge, courses, hunts, marks, counts, tracks, members, invites; deletes source).
+  `split_parcel(p_property, p_parcel, p_name, p_courses)` reverses it: the parcel becomes a new property owned by
+  the caller with its courses, their hunts (+ runs, tracks), and marks/counts on those courses or inside the outline
+  (`point_in_ring`); dogs in moved records are copied. Hand-over is then invite + transfer_ownership. Course acres
   are recalculated from the outline on save. Field Mode preselects the course containing the GPS fix.
 - Popups, tooltips and other user text in Leaflet: build DOM with `textContent`, never innerHTML
   (tooltips get an HTMLElement, not a string).

@@ -48,7 +48,7 @@ export default function CombineProperties() {
     if (!src) return;
     if (
       !confirm(
-        `Combine "${src.name}" into "${property.name}"?\n\n"${src.name}" becomes a parcel of ${property.name}. Its courses, dogs, hunts, marks, scouting, counts and team all move over, then "${src.name}" is removed as a separate property.\n\nThis can't be undone.`,
+        `Combine "${src.name}" into "${property.name}"?\n\n"${src.name}" becomes a parcel of ${property.name}. Its courses, dogs, hunts, marks, scouting, counts and team all move over, then "${src.name}" is removed as a separate property.\n\nIf it ever needs to be separate again (an inheritance, a sale), use Split off in Manage → Parcels.`,
       )
     )
       return;

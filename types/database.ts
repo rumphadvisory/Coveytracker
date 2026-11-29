@@ -271,6 +271,7 @@ export type Database = {
       transfer_ownership: { Args: { p_property: string; p_new_owner: string }; Returns: undefined };
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       merge_properties: { Args: { p_target: string; p_source: string }; Returns: undefined };
+      split_parcel: { Args: { p_property: string; p_parcel: string; p_name: string; p_courses?: string[] }; Returns: string };
       admin_users: { Args: Record<PropertyKey, never>; Returns: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] };
       member_role: { Args: { p_property: string }; Returns: string | null };
     };

@@ -14,7 +14,10 @@ notify pgrst, 'reload schema';`;
 
 /** Manage → Parcels: name and status of each parcel, add a parcel by name, and which parcel each course is on. */
 export default function ParcelsManager() {
-  const { sb, property, courses, canManage, reloadMemberships, reloadRoster } = useProperty();
+  const { sb, property, courses, canManage, isOwner, reloadMemberships, reloadRoster, switchProperty } = useProperty();
+  const [splitting, setSplitting] = useState<string | null>(null);
+  const [splitName, setSplitName] = useState("");
+  const [splitDone, setSplitDone] = useState<{ id: string; name: string } | null>(null);
   const [shapes, setShapes] = useState<BoundaryShape[]>(property.boundary ?? []);
   const { parcels, unassigned } = useMemo(() => farmParcels(property.boundary, courses), [property.boundary, courses]);
   // Course → parcel key, starting from where each course sits today.
@@ -69,6 +72,27 @@ export default function ParcelsManager() {
     }
   }
 
+  async function split(key: string) {
+    const p = parcels.find((x) => x.key === key);
+    if (!p) return;
+    const name = splitName.trim() || p.name;
+    if (
+      !confirm(
+        `Split "${p.name}" off into its own property, "${name}"?\n\nIts ${p.courses.length} course${p.courses.length === 1 ? "" : "s"}, the hunts on them, and the marks, scouting and covey counts on those courses or inside its outline move to the new property. Dogs in those records are copied over; ${property.name} keeps its own.\n\nYou'll own the new property and can invite the new owner and hand it over in its Team section.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    const { data, error } = await sb.rpc("split_parcel", { p_property: property.id, p_parcel: key, p_name: name, p_courses: p.courses.map((c) => c.id) });
+    setBusy(false);
+    if (error) return setError(/split_parcel|schema cache/i.test(error.message) ? "Splitting needs the parcels database update." : errorMessage(error));
+    setSplitting(null);
+    setSplitName("");
+    setSplitDone({ id: data as unknown as string, name });
+    await Promise.all([reloadMemberships(), reloadRoster()]);
+  }
+
   function addParcel() {
     const name = newName.trim();
     if (!name) return;
@@ -115,10 +139,32 @@ export default function ParcelsManager() {
                   ))}
                 </select>
               </div>
-              <div className="mt-1 text-xs text-bark">
-                {s.rings?.[0]?.length ? formatAcres(p?.acres ?? 0) : "Not outlined yet"} · {p?.courses.length ?? 0} course
-                {(p?.courses.length ?? 0) === 1 ? "" : "s"}
+              <div className="mt-1 flex items-center gap-2 text-xs text-bark">
+                <span className="flex-1">
+                  {s.rings?.[0]?.length ? formatAcres(p?.acres ?? 0) : "Not outlined yet"} · {p?.courses.length ?? 0} course
+                  {(p?.courses.length ?? 0) === 1 ? "" : "s"}
+                </span>
+                {isOwner && shapes.length > 1 && !dirty && (
+                  <button type="button" className="font-semibold text-forest underline" onClick={() => (setSplitting(splitting === key ? null : key), setSplitName(s.name))}>
+                    Split off
+                  </button>
+                )}
               </div>
+              {splitting === key && (
+                <div className="mt-2 space-y-2 rounded-lg bg-sand p-2.5 text-xs">
+                  <p>
+                    Break <strong>{s.name}</strong> off into its own property (for example after an inheritance or a sale). Its courses, their
+                    hunts, and the marks, scouting and counts on it move with it. Counts with no course or location stay with the farm.
+                  </p>
+                  <label className="block">
+                    <span className="label">New property name</span>
+                    <input className="input py-1.5 text-sm" value={splitName} onChange={(e) => setSplitName(e.target.value)} />
+                  </label>
+                  <button type="button" className="btn-primary min-h-0 w-full py-2 text-sm" disabled={busy} onClick={() => split(key)}>
+                    <Icon name="call_split" /> {busy ? "Splitting…" : `Split off ${s.name}`}
+                  </button>
+                </div>
+              )}
             </li>
           );
         })}
@@ -158,6 +204,17 @@ export default function ParcelsManager() {
         </div>
       )}
 
+      {splitDone && (
+        <div className="rounded-xl bg-forest-light p-3 text-sm text-forest-dark">
+          <p>
+            <strong>{splitDone.name}</strong> is now its own property, owned by you. To hand it over, open it, invite the new owner in Team, then
+            tap the key next to their name.
+          </p>
+          <button type="button" className="mt-2 font-semibold underline" onClick={() => switchProperty(splitDone.id)}>
+            Open {splitDone.name}
+          </button>
+        </div>
+      )}
       {error && <p className="text-sm text-red-700">{error}</p>}
       {needsSql && (
         <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
