@@ -10,6 +10,7 @@ import { formatAcres, propertyAreas } from "@/lib/areas";
 import { BOUNDARY_FILE_TYPES, readBoundaryFile } from "@/lib/boundaryFiles";
 import { ALL, errorMessage } from "@/lib/data";
 import { useMarks } from "@/components/useCounts";
+import { parcelKey } from "@/lib/parcels";
 import { boundsCenter, parsePointList, shapeAcres, shapesBounds, totalAcres, type BoundaryShape } from "@/lib/geo";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -17,7 +18,7 @@ const MapView = dynamic(() => import("@/components/MapView"), {
   loading: () => <div className="h-full w-full animate-pulse rounded-2xl bg-sand-dark" />,
 });
 
-type Assign = "property" | "new" | "skip" | `course:${string}`;
+type Assign = "property" | "new" | "skip" | `course:${string}` | `parcel:${string}`;
 interface Item {
   key: string;
   shape: BoundaryShape;
@@ -73,6 +74,17 @@ export default function BoundariesPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const [saveResult, setSaveResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // Outlining one parcel (Manage → Parcels → Draw outline opens /boundaries?parcel=<id>).
+  const [target, setTarget] = useState<string | null>(null);
+  const parcels = useMemo(() => (property.boundary ?? []).map((p, i) => ({ key: parcelKey(p, i), shape: p })), [property.boundary]);
+  const targetParcel = parcels.find((p) => p.key === target) ?? null;
+  useEffect(() => {
+    const k = new URLSearchParams(window.location.search).get("parcel");
+    if (k) {
+      setTarget(k);
+      setMode("draw");
+    }
+  }, []);
 
   // Unsaved outlines belong to this property: keep them on the phone across property switches
   // and reloads, and never let them carry over to another property.
@@ -108,7 +120,10 @@ export default function BoundariesPage() {
 
   /** Guess where an outline belongs: a course with the same name, else the property if it has none, else a new course. */
   function suggest(shape: BoundaryShape, isOnly: boolean): Assign {
+    if (targetParcel) return `parcel:${targetParcel.key}`;
     const name = shape.name.trim().toLowerCase();
+    const parcel = parcels.find((p) => p.shape.name.trim().toLowerCase() === name);
+    if (parcel) return `parcel:${parcel.key}`;
     const match = courses.find((c) => c.name.trim().toLowerCase() === name);
     if (match) return `course:${match.id}`;
     if (!property.boundary?.length && (isOnly || /boundary|property|parcel|tract|farm|plantation|survey/i.test(name)))
@@ -176,8 +191,14 @@ export default function BoundariesPage() {
       const toProperty = items
         .filter((i) => i.assign === "property")
         .map((i) => ({ ...i.shape, id: i.shape.id ?? crypto.randomUUID(), status: i.shape.status ?? ("active" as const) }));
-      if (toProperty.length) {
-        const boundary = [...(property.boundary ?? []), ...toProperty];
+      // An outline for an existing parcel fills in (or replaces) its shape; the parcel keeps its name, id and status.
+      const forParcel = new Map(items.filter((i) => i.assign.startsWith("parcel:")).map((i) => [i.assign.slice(7), i.shape.rings]));
+      if (toProperty.length || forParcel.size) {
+        const existing = (property.boundary ?? []).map((p, idx) => {
+          const rings = forParcel.get(parcelKey(p, idx));
+          return rings ? { ...p, id: p.id ?? crypto.randomUUID(), rings } : p;
+        });
+        const boundary = [...existing, ...toProperty];
         const patch: { boundary: BoundaryShape[]; lat?: number; lng?: number } = { boundary };
         // No center yet? Use the middle of the outline.
         if (property.lat == null || property.lng == null) {
@@ -220,7 +241,13 @@ export default function BoundariesPage() {
       const saved = items.filter((i) => i.assign !== "skip").length;
       setItems([]);
       await Promise.all([reloadRoster(), reloadMemberships()]);
-      const text = `Saved ${saved} outline${saved === 1 ? "" : "s"}. They're on the map now.`;
+      const text = targetParcel
+        ? `${targetParcel.shape.name} is outlined. It's on the map now.`
+        : `Saved ${saved} outline${saved === 1 ? "" : "s"}. They're on the map now.`;
+      if (targetParcel) {
+        setTarget(null);
+        window.history.replaceState(null, "", "/boundaries");
+      }
       setNotice(text);
       setSaveResult({ ok: true, text });
     } catch (e) {
@@ -255,13 +282,13 @@ export default function BoundariesPage() {
         .filter((i) => i.assign !== "skip")
         .map((i) => ({
           id: i.key,
-          label: `${i.assign === "new" ? i.newName : i.shape.name} · ${formatAcres(shapeAcres(i.shape))}`,
+          label: `${i.assign === "new" ? i.newName : i.assign.startsWith("parcel:") ? (parcels.find((p) => `parcel:${p.key}` === i.assign)?.shape.name ?? i.shape.name) : i.shape.name} · ${formatAcres(shapeAcres(i.shape))}`,
           color: PREVIEW_COLOR,
           shapes: [i.shape],
           kind: "preview" as const,
         })),
     ],
-    [property, courses, items],
+    [property, courses, items, parcels],
   );
 
   const outlinedCourses = courses.filter((c) => c.boundary?.length);
@@ -329,9 +356,22 @@ export default function BoundariesPage() {
       />
       </div>
 
+      {canManage && targetParcel && (
+        <div className="mt-4 flex items-start gap-2 rounded-xl border-2 border-covey bg-white p-3 text-sm">
+          <Icon name="polyline" className="text-covey" />
+          <p className="flex-1">
+            Outlining <strong>{targetParcel.shape.name}</strong>
+            {targetParcel.shape.rings?.[0]?.length ? " (replaces its current outline)" : ""}. Draw it on the map, upload a
+            file or paste points below, then Save.
+          </p>
+          <button type="button" className="font-semibold text-bark underline" onClick={() => (setTarget(null), window.history.replaceState(null, "", "/boundaries"))}>
+            Cancel
+          </button>
+        </div>
+      )}
       {canManage && (
         <section className="card mt-4 space-y-3">
-          <h2 className="h-section">Add outlines</h2>
+          <h2 className="h-section">{targetParcel ? `Outline ${targetParcel.shape.name}` : "Add outlines"}</h2>
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-sand p-1 text-sm font-semibold">
             {(
               [
@@ -416,7 +456,13 @@ export default function BoundariesPage() {
                   </button>
                 </div>
                 <select className="input py-2 text-sm" value={i.assign} onChange={(e) => update(i.key, { assign: e.target.value as Assign })}>
-                  <option value="property">Property boundary (add as a parcel)</option>
+                  {parcels.map((p) => (
+                    <option key={p.key} value={`parcel:${p.key}`}>
+                      Parcel: {p.shape.name}
+                      {p.shape.rings?.[0]?.length ? " (replace outline)" : ""}
+                    </option>
+                  ))}
+                  <option value="property">{parcels.length ? "New parcel" : "Property boundary (add as a parcel)"}</option>
                   {courses.map((c) => (
                     <option key={c.id} value={`course:${c.id}`}>
                       Course: {c.name}
@@ -459,9 +505,25 @@ export default function BoundariesPage() {
               <li key={`p${idx}`} className="flex items-center gap-2 py-2">
                 <span className="h-3 w-3 shrink-0 rounded-sm border-2 border-ink bg-white" />
                 <span className="min-w-0 flex-1 truncate">
-                  <strong>Property</strong> · {p.name}
+                  <strong>Parcel</strong> · {p.name}
                 </span>
-                <span className="text-bark">{formatAcres(shapeAcres(p))}</span>
+                {p.rings?.[0]?.length ? (
+                  <span className="text-bark">{formatAcres(shapeAcres(p))}</span>
+                ) : canManage ? (
+                  <button
+                    type="button"
+                    className="font-semibold text-forest underline"
+                    onClick={() => {
+                      setTarget(parcelKey(p, idx));
+                      setMode("draw");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  >
+                    Outline it
+                  </button>
+                ) : (
+                  <span className="text-bark">Not outlined</span>
+                )}
                 {canManage && (
                   <button type="button" className="p-1 text-bark" aria-label={`Remove ${p.name}`} onClick={() => removeParcel(idx)}>
                     <Icon name="delete" className="text-[20px]" />

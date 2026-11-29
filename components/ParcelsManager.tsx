@@ -117,7 +117,7 @@ export default function ParcelsManager() {
         <Link href="/boundaries" className="font-semibold text-forest underline">
           Boundaries
         </Link>{" "}
-        as &ldquo;Property boundary&rdquo;; name and sort them here.
+        or tap <strong>Draw outline</strong> on a parcel below.
       </p>
       {shapes.length === 0 && <p className="text-sm text-bark">No parcels yet.</p>}
       <ul className="space-y-2">
@@ -153,6 +153,11 @@ export default function ParcelsManager() {
                   {s.rings?.[0]?.length ? formatAcres(p?.acres ?? 0) : "Not outlined yet"} · {p?.courses.length ?? 0} course
                   {(p?.courses.length ?? 0) === 1 ? "" : "s"}
                 </span>
+                {canManage && !dirty && (
+                  <Link href={`/boundaries?parcel=${encodeURIComponent(key)}`} className="font-semibold text-forest underline">
+                    {s.rings?.[0]?.length ? "Redraw outline" : "Draw outline"}
+                  </Link>
+                )}
                 {isOwner && shapes.length > 1 && !dirty && (
                   <button type="button" className="font-semibold text-forest underline" onClick={() => (setSplitting(splitting === key ? null : key), setSplitName(s.name))}>
                     Split off
@@ -232,6 +237,7 @@ export default function ParcelsManager() {
         </div>
       )}
       {msg && !dirty && <p className="text-sm text-forest">{msg}</p>}
+      {dirty && shapes.some((s) => !s.rings?.[0]?.length) && <p className="text-xs text-bark">Save parcels, then tap Draw outline on each one to put it on the map.</p>}
       {canManage && dirty && (
         <button type="button" className="btn-primary w-full" disabled={busy} onClick={save}>
           {busy ? "Saving…" : "Save parcels"}
