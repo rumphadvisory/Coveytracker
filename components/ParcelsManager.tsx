@@ -148,7 +148,7 @@ export default function ParcelsManager() {
                   ))}
                 </select>
               </div>
-              <div className="mt-1 flex items-center gap-2 text-xs text-bark">
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-bark">
                 <span className="flex-1">
                   {s.rings?.[0]?.length ? formatAcres(p?.acres ?? 0) : "Not outlined yet"} · {p?.courses.length ?? 0} course
                   {(p?.courses.length ?? 0) === 1 ? "" : "s"}
@@ -156,6 +156,11 @@ export default function ParcelsManager() {
                 {canManage && !dirty && (
                   <Link href={`/boundaries?parcel=${encodeURIComponent(key)}`} className="font-semibold text-forest underline">
                     {s.rings?.[0]?.length ? "Redraw outline" : "Draw outline"}
+                  </Link>
+                )}
+                {canManage && !dirty && (
+                  <Link href={`/boundaries?addCourse=${encodeURIComponent(key)}`} className="font-semibold text-forest underline">
+                    Add a course
                   </Link>
                 )}
                 {isOwner && shapes.length > 1 && !dirty && (

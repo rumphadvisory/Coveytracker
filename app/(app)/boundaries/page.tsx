@@ -11,6 +11,8 @@ import { BOUNDARY_FILE_TYPES, readBoundaryFile } from "@/lib/boundaryFiles";
 import { ALL, errorMessage } from "@/lib/data";
 import { useMarks } from "@/components/useCounts";
 import { parcelKey } from "@/lib/parcels";
+import { watchPosition, type Fix } from "@/lib/gps";
+import { acceptFix, accuracyLabel, bestRecentFix, closeLoop, simplifyPath } from "@/lib/walk";
 import { boundsCenter, parsePointList, shapeAcres, shapesBounds, totalAcres, type BoundaryShape } from "@/lib/geo";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -26,6 +28,8 @@ interface Item {
   newName: string;
 }
 type Mode = "upload" | "paste" | "draw";
+/** How to draw: tap corners on the map, or walk the edge with the phone (drop corners, or trace continuously). */
+type DrawHow = "tap" | "corners" | "trace";
 
 const PREVIEW_COLOR = "#e76624";
 const MIGRATION = "supabase/migrations/20261128000000_boundaries.sql";
@@ -78,13 +82,48 @@ export default function BoundariesPage() {
   const [target, setTarget] = useState<string | null>(null);
   const parcels = useMemo(() => (property.boundary ?? []).map((p, i) => ({ key: parcelKey(p, i), shape: p })), [property.boundary]);
   const targetParcel = parcels.find((p) => p.key === target) ?? null;
+  // Outlining one course (?course=<id>), or adding a new course on a parcel (?addCourse=<parcel id>).
+  const [targetCourseId, setTargetCourseId] = useState<string | null>(null);
+  const [addToKey, setAddToKey] = useState<string | null>(null);
+  const targetCourse = courses.find((c) => c.id === targetCourseId) ?? null;
+  const addToParcel = parcels.find((p) => p.key === addToKey) ?? null;
   useEffect(() => {
-    const k = new URLSearchParams(window.location.search).get("parcel");
-    if (k) {
-      setTarget(k);
-      setMode("draw");
-    }
+    const q = new URLSearchParams(window.location.search);
+    const k = q.get("parcel"), c = q.get("course"), a = q.get("addCourse");
+    if (k) setTarget(k);
+    if (c) setTargetCourseId(c);
+    if (a) setAddToKey(a);
+    if (k || c || a) setMode("draw");
   }, []);
+  const clearTargets = () => {
+    setTarget(null);
+    setTargetCourseId(null);
+    setAddToKey(null);
+    window.history.replaceState(null, "", "/boundaries");
+  };
+  // Zoom to what's being drawn: the course's own outline, else its parcel's, else the parcel being outlined or added to.
+  const focus = useMemo<[number, number][] | undefined>(() => {
+    const ring = (shapes: BoundaryShape[] | null | undefined) => shapes?.[0]?.rings?.[0]?.map(([lng, lat]) => [lat, lng] as [number, number]);
+    const courseParcel = targetCourse?.parcel_id ? parcels.find((p) => p.key === targetCourse.parcel_id) : null;
+    return (
+      ring(targetCourse?.boundary) ??
+      ring(courseParcel ? [courseParcel.shape] : null) ??
+      ring(addToParcel ? [addToParcel.shape] : null) ??
+      ring(targetParcel ? [targetParcel.shape] : null)
+    );
+  }, [targetCourse, addToParcel, targetParcel, parcels]);
+
+  // Walking the boundary with the phone.
+  const [how, setHow] = useState<DrawHow>("tap");
+  const [walking, setWalking] = useState<null | "corners" | "trace">(null);
+  const [paused, setPaused] = useState(false);
+  const [liveFix, setLiveFix] = useState<Fix | null>(null);
+  const [awake, setAwake] = useState<boolean | null>(null);
+  const recentFixes = useRef<Fix[]>([]);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
+  const stopWatch = useRef<(() => void) | null>(null);
+  const wakeLock = useRef<{ release: () => Promise<void> } | null>(null);
 
   // Unsaved outlines belong to this property: keep them on the phone across property switches
   // and reloads, and never let them carry over to another property.
@@ -111,7 +150,77 @@ export default function BoundariesPage() {
   // Has the one-time boundaries database update been run? (The column is missing otherwise.)
   const dbReady = "boundary" in property;
 
+  async function keepAwake() {
+    try {
+      const wl = (navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+      if (!wl) return setAwake(false);
+      wakeLock.current = await wl.request("screen");
+      setAwake(true);
+    } catch {
+      setAwake(false);
+    }
+  }
+
+  function stopWalking() {
+    stopWatch.current?.();
+    stopWatch.current = null;
+    wakeLock.current?.release().catch(() => {});
+    wakeLock.current = null;
+    setWalking(null);
+    setPaused(false);
+    setLiveFix(null);
+    recentFixes.current = [];
+  }
+
+  // The screen lock releases the wake lock; take it again when the page is visible.
+  useEffect(() => {
+    if (!walking) return;
+    const onVis = () => document.visibilityState === "visible" && !wakeLock.current && keepAwake();
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [walking]);
+  useEffect(() => () => stopWalking(), []); // leaving the page stops GPS
+
+  function startWalking(kind: "corners" | "trace") {
+    setDraft([]);
+    setDrawing(true);
+    setWalking(kind);
+    setPaused(false);
+    setError(null);
+    keepAwake();
+    stopWatch.current = watchPosition(
+      (f) => {
+        setLiveFix(f);
+        recentFixes.current = [...recentFixes.current.filter((x) => f.timestamp - x.timestamp < 30_000), f];
+        if (kind === "trace" && !pausedRef.current)
+          setDraft((d) => (acceptFix(d.at(-1) ?? null, f) ? [...d, [f.lat, f.lng]] : d));
+      },
+      (msg) => setError(msg),
+    );
+    requestAnimationFrame(() => mapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  }
+
+  function dropCorner() {
+    const f = bestRecentFix(recentFixes.current, Date.now()) ?? liveFix;
+    if (!f) return setError("Still finding GPS. Give it a few seconds in the open.");
+    if (f.accuracy > 25) return setError(`GPS is ±${Math.round(f.accuracy)} m right now. Stand still for a few seconds, then drop the corner.`);
+    setError(null);
+    setDraft((d) => [...d, [f.lat, f.lng]]);
+    navigator.vibrate?.(40);
+  }
+
+  function undoWalk() {
+    setDraft((d) => (walking === "trace" ? d.slice(0, Math.max(0, d.length - 10)) : d.slice(0, -1)));
+  }
+
+  function finishWalk() {
+    const pts = walking === "trace" ? closeLoop(simplifyPath(draft, 2)) : draft;
+    stopWalking();
+    finishDrawing(pts);
+  }
+
   function startDrawing() {
+    if (how !== "tap") return startWalking(how);
     setDraft([]);
     setDrawing(true);
     // The controls are below the map; bring the map itself into view for tapping.
@@ -120,6 +229,8 @@ export default function BoundariesPage() {
 
   /** Guess where an outline belongs: a course with the same name, else the property if it has none, else a new course. */
   function suggest(shape: BoundaryShape, isOnly: boolean): Assign {
+    if (targetCourse) return `course:${targetCourse.id}`;
+    if (addToParcel) return "new";
     if (targetParcel) return `parcel:${targetParcel.key}`;
     const name = shape.name.trim().toLowerCase();
     const parcel = parcels.find((p) => p.shape.name.trim().toLowerCase() === name);
@@ -166,13 +277,13 @@ export default function BoundariesPage() {
     if (badLines.length) setNotice(`Skipped line${badLines.length > 1 ? "s" : ""} ${badLines.join(", ")}: not a coordinate.`);
   }
 
-  function finishDrawing() {
-    if (draft.length < 3) return;
+  function finishDrawing(points: [number, number][] = draft) {
+    if (points.length < 3) return setError("An outline needs at least 3 corners.");
     // Number drawn outlines 1, 2, 3… across what's waiting and what's already saved.
     const used = [...items.map((i) => i.shape.name), ...courses.map((c) => c.name), ...(property.boundary ?? []).map((p) => p.name)];
     let n = 1;
     while (used.includes(`Drawn area ${n}`)) n++;
-    addShapes([{ name: `Drawn area ${n}`, rings: [draft.map(([lat, lng]) => [lng, lat] as [number, number])] }]);
+    addShapes([{ name: `Drawn area ${n}`, rings: [points.map(([lat, lng]) => [lng, lat] as [number, number])] }]);
     setDraft([]);
     setDrawing(false);
   }
@@ -234,6 +345,7 @@ export default function BoundariesPage() {
             name: i.newName.trim() || i.shape.name,
             boundary: [{ ...i.shape, name: i.newName.trim() || i.shape.name }],
             acres: +shapeAcres(i.shape).toFixed(1),
+            ...(addToParcel ? { parcel_id: addToParcel.key } : {}),
           })),
         );
         if (error) throw error;
@@ -241,13 +353,14 @@ export default function BoundariesPage() {
       const saved = items.filter((i) => i.assign !== "skip").length;
       setItems([]);
       await Promise.all([reloadRoster(), reloadMemberships()]);
-      const text = targetParcel
-        ? `${targetParcel.shape.name} is outlined. It's on the map now.`
-        : `Saved ${saved} outline${saved === 1 ? "" : "s"}. They're on the map now.`;
-      if (targetParcel) {
-        setTarget(null);
-        window.history.replaceState(null, "", "/boundaries");
-      }
+      const text = targetCourse
+        ? `${targetCourse.name} is outlined. It's on the map now.`
+        : addToParcel
+          ? `Course added on ${addToParcel.shape.name}. It's on the map now.`
+          : targetParcel
+            ? `${targetParcel.shape.name} is outlined. It's on the map now.`
+            : `Saved ${saved} outline${saved === 1 ? "" : "s"}. They're on the map now.`;
+      if (targetParcel || targetCourse || addToParcel) clearTargets();
       setNotice(text);
       setSaveResult({ ok: true, text });
     } catch (e) {
@@ -327,7 +440,41 @@ export default function BoundariesPage() {
       <MapView
         showLegend={false}
         overlay={
-          drawing ? (
+          walking ? (
+            <div className="w-[min(100%,24rem)] space-y-2 rounded-xl bg-white/95 p-2 shadow">
+              <div className="flex items-center gap-2 px-1 text-xs">
+                <span className={`h-2.5 w-2.5 rounded-full ${accuracyLabel(liveFix?.accuracy).good ? "bg-forest" : "bg-amber-500"}`} />
+                <span className="flex-1 font-semibold text-ink">{accuracyLabel(liveFix?.accuracy).text}</span>
+                <span className="text-bark">
+                  {draft.length} {walking === "corners" ? "corner" : "point"}
+                  {draft.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              {awake === false && <p className="px-1 text-[11px] text-amber-800">Keep the screen on while you walk: GPS stops when it locks.</p>}
+              <div className="flex gap-2">
+                {walking === "corners" ? (
+                  <button type="button" className="btn-primary min-h-0 flex-1 py-2 text-sm" onClick={dropCorner}>
+                    <Icon name="add_location_alt" /> Drop corner here
+                  </button>
+                ) : (
+                  <button type="button" className="btn-primary min-h-0 flex-1 py-2 text-sm" onClick={() => setPaused((v) => !v)}>
+                    <Icon name={paused ? "play_arrow" : "pause"} /> {paused ? "Resume" : "Pause"}
+                  </button>
+                )}
+                <button type="button" className="btn-secondary min-h-0 px-2.5 py-2 text-xs" disabled={!draft.length} onClick={undoWalk}>
+                  <Icon name="undo" className="text-[16px]" /> Undo
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" className="btn-secondary min-h-0 flex-1 py-1.5 text-xs" onClick={() => (stopWalking(), setDraft([]), setDrawing(false))}>
+                  Cancel
+                </button>
+                <button type="button" className="btn-primary min-h-0 flex-1 py-1.5 text-xs" disabled={draft.length < 3} onClick={finishWalk}>
+                  <Icon name="check" className="text-[16px]" /> Finish outline
+                </button>
+              </div>
+            </div>
+          ) : drawing ? (
             <div className="flex items-center gap-2 rounded-xl bg-white/95 p-2 shadow">
               <span className="flex-1 px-1 text-xs font-semibold text-ink">
                 Tap each corner · {draft.length} point{draft.length === 1 ? "" : "s"}
@@ -338,25 +485,48 @@ export default function BoundariesPage() {
               <button type="button" className="btn-secondary min-h-0 px-2.5 py-1.5 text-xs" onClick={() => (setDraft([]), setDrawing(false))}>
                 Cancel
               </button>
-              <button type="button" className="btn-primary min-h-0 px-2.5 py-1.5 text-xs" disabled={draft.length < 3} onClick={finishDrawing}>
+              <button type="button" className="btn-primary min-h-0 px-2.5 py-1.5 text-xs" disabled={draft.length < 3} onClick={() => finishDrawing()}>
                 <Icon name="check" className="text-[16px]" /> Done
               </button>
             </div>
           ) : undefined
         }
-        className={`h-[55vh] min-h-[320px] ${drawing ? "ring-4 ring-covey" : ""}`}
+        className={`${walking ? "h-[72vh]" : "h-[55vh]"} min-h-[320px] ${drawing ? "ring-4 ring-covey" : ""}`}
         marks={coveyMarks}
         courseName={courseName}
         dogName={dogName}
         home={home}
         areas={areas}
         draft={drawing ? draft : undefined}
-        onMapClick={drawing ? (lat, lng) => setDraft((d) => [...d, [lat, lng]]) : undefined}
-        fitKey={`${property.id}|${areas.map((a) => a.id).join(",")}`}
+        fix={liveFix}
+        focus={focus}
+        onMapClick={drawing && !walking ? (lat, lng) => setDraft((d) => [...d, [lat, lng]]) : undefined}
+        fitKey={`${property.id}|${areas.map((a) => a.id).join(",")}|${focus ? focus.length : 0}`}
       />
       </div>
 
-      {canManage && targetParcel && (
+      {canManage && (targetCourse || addToParcel) && (
+        <div className="mt-4 flex items-start gap-2 rounded-xl border-2 border-covey bg-white p-3 text-sm">
+          <Icon name="landscape" className="text-covey" />
+          <p className="flex-1">
+            {targetCourse ? (
+              <>
+                Outlining the course <strong>{targetCourse.name}</strong>
+                {targetCourse.boundary?.length ? " (replaces its current outline)" : ""}.
+              </>
+            ) : (
+              <>
+                Adding a course on <strong>{addToParcel!.shape.name}</strong>. Name it before saving.
+              </>
+            )}{" "}
+            Tap the map or walk it with your phone below, then Save.
+          </p>
+          <button type="button" className="font-semibold text-bark underline" onClick={clearTargets}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {canManage && targetParcel && !targetCourse && !addToParcel && (
         <div className="mt-4 flex items-start gap-2 rounded-xl border-2 border-covey bg-white p-3 text-sm">
           <Icon name="polyline" className="text-covey" />
           <p className="flex-1">
@@ -428,13 +598,58 @@ export default function BoundariesPage() {
 
           {mode === "draw" && (
             <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    ["tap", "touch_app", "Tap the map"],
+                    ["corners", "add_location_alt", "Walk: drop corners"],
+                    ["trace", "directions_walk", "Walk: trace the edge"],
+                  ] as const
+                ).map(([v, icon, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    disabled={drawing}
+                    aria-pressed={how === v}
+                    onClick={() => setHow(v)}
+                    className={`flex flex-col items-center gap-0.5 rounded-xl border p-2 text-[11px] font-semibold leading-tight ${
+                      how === v ? "border-forest bg-forest-light text-forest-dark" : "border-line text-bark"
+                    }`}
+                  >
+                    <Icon name={icon} />
+                    <span className="text-center">{label}</span>
+                  </button>
+                ))}
+              </div>
               <button type="button" className="btn-primary w-full" disabled={drawing} onClick={startDrawing}>
-                <Icon name="draw" /> {drawing ? "Drawing… tap corners on the map" : "Start drawing"}
+                <Icon name={how === "tap" ? "draw" : "directions_walk"} />{" "}
+                {drawing ? (walking ? "Walking… controls are on the map" : "Drawing… tap corners on the map") : how === "tap" ? "Start drawing" : "Start walking"}
               </button>
               <p className="text-xs text-bark">
-                Tap each corner on the map in order around the edge, then Done. Switch to <strong>Hybrid</strong> to see
-                roads, fences and tree lines.
+                {how === "tap" ? (
+                  <>
+                    Tap each corner on the map in order around the edge, then Done. Switch to <strong>Hybrid</strong> to see roads,
+                    fences and tree lines.
+                  </>
+                ) : how === "corners" ? (
+                  <>
+                    Most precise for fence lines and straight edges. Stand at each corner, wait a moment for GPS to settle, and tap{" "}
+                    <strong>Drop corner here</strong>. Walk around the area in order, then <strong>Finish outline</strong>.
+                  </>
+                ) : (
+                  <>
+                    For creeks, tree lines and curved edges. Tap Start at one point, walk the edge all the way around, then{" "}
+                    <strong>Finish outline</strong>. Pause to step around brush or cross a creek. Bad GPS points are skipped and the
+                    line is smoothed.
+                  </>
+                )}
               </p>
+              {how !== "tap" && (
+                <p className="rounded-lg bg-sand p-2 text-xs text-bark">
+                  Keep CoveyTracker open with the screen on while you walk (the app keeps it awake where the phone allows). About
+                  10–15% battery an hour.
+                </p>
+              )}
             </div>
           )}
         </section>

@@ -110,6 +110,13 @@ export const FAQ: FaqSection[] = [
     icon: "map",
     items: [
       {
+        id: "walk-boundary",
+        q: "Can I walk the boundary with my phone to map it?",
+        a: "Yes. Open Boundaries (Conserve → Boundaries), or tap Draw outline on a parcel or course, then choose Draw on map. Walk: drop corners is the most precise for fence lines: stand at each corner and tap Drop corner here. Walk: trace the edge records your path as you walk creeks and tree lines, skips bad GPS points and smooths the line. Keep the app open with the screen on while you walk; it uses about 10 to 15 percent battery an hour.",
+        href: "/boundaries",
+        linkText: "Open Boundaries",
+      },
+      {
         id: "boundary",
         q: "How do I outline my property or courses?",
         a: "On the Boundaries page: upload a KML, KMZ, GPX or GeoJSON file (from Google Earth, onX or Garmin), paste a list of corner coordinates, or draw it on the map. Acres are worked out for you.",

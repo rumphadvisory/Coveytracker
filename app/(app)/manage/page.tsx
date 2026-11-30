@@ -304,6 +304,11 @@ export default function ManagePage() {
                 <span className="flex-1 font-medium">{c.name}</span>
                 {c.acres != null && <span className="text-xs text-bark">{c.acres} ac</span>}
                 {canManage && (
+                  <Link href={`/boundaries?course=${c.id}`} className={`text-xs font-semibold underline ${c.boundary?.length ? "text-bark" : "text-forest"}`}>
+                    {c.boundary?.length ? "Redraw" : "Draw outline"}
+                  </Link>
+                )}
+                {canManage && (
                   <button
                     className="p-1 text-bark"
                     aria-label={`Delete ${c.name}`}
