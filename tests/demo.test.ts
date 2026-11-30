@@ -29,3 +29,12 @@ test("demo forecast: late January, Sunday the one excellent morning, the rain da
   );
   assert.equal(d.forecast.filter((f) => f.scent.rating === "Excellent").length, 1);
 });
+
+test("demo: Sunday is the one best morning (outlined, and named on Home)", async () => {
+  const { bestMornings } = await import("../lib/weather.ts");
+  const d = buildDemo();
+  const best = bestMornings(d.forecast, 1);
+  assert.equal(best.length, 1);
+  assert.equal(best[0].date, d.forecast[1].date);
+  assert.equal(new Date(`${best[0].date}T12:00:00`).getDay(), 0); // Sunday
+});

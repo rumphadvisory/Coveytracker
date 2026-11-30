@@ -15,7 +15,7 @@ import { shapesBounds } from "@/lib/geo";
 import { harvestLine, UNRECOVERED_MULTIPLIER } from "@/lib/harvest";
 import { formatDate } from "@/lib/seasons";
 import { advisorRanking, countSummary, courseStats, dogStats, fmtPct, fmtRate, rates, totals } from "@/lib/stats";
-import { pressureNote } from "@/lib/weather";
+import { bestMornings, pressureNote } from "@/lib/weather";
 import { seasonInsights, type Insight, type InsightTopic } from "@/lib/insights";
 import { buildReport, change, formatKpi, formatWindow } from "@/lib/report";
 import { calendarNow, nextActions, seasonStatus } from "@/lib/home";
@@ -937,7 +937,8 @@ function HomeDemo({ d }: { d: D }) {
     courses: d.courses,
     center: { lat: d.property.lat!, lng: d.property.lng! },
   }).slice(0, 3);
-  const best = new Set(d.forecast.filter((f) => f.rainChance < 50).sort((a, b) => b.scent.score - a.scent.score).slice(0, 2).map((f) => f.date));
+  // The tour outlines the one best morning, the same day its "Best morning to hunt" card names.
+  const best = new Set(bestMornings(d.forecast, 1).map((f) => f.date));
   const scent: Record<string, string> = {
     Excellent: "bg-forest text-white",
     Good: "bg-forest-light text-forest-dark",
