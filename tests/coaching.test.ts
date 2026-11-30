@@ -132,3 +132,10 @@ test("messages are plain, named and say where to tap", () => {
   assert.match(coachMessage("signin", base({ firstName: "" })).text, /^Hi there,/);
   assert.match(coachMessage("signin", base({ signedIn: false, propertyId: null })).text, /french@x\.com/);
 });
+
+test("the coaching-run edge function carries the current cadence (npm run build:functions)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const lib = readFileSync(new URL("../lib/coaching.ts", import.meta.url), "utf8");
+  const fn = readFileSync(new URL("../supabase/functions/coaching-run/index.ts", import.meta.url), "utf8");
+  assert.ok(fn.includes(lib), "supabase/functions/coaching-run/index.ts is stale: run npm run build:functions");
+});

@@ -92,7 +92,8 @@ public/sw.js            # Service worker: network-first pages, cache-first stati
 public/manifest.json    # PWA manifest (start_url /home) + icon-*.png
 types/database.ts       # DB types (hand-maintained; keep as `type`, not `interface`)
 supabase/migrations/    # SQL schema, triggers, RPCs, RLS
-supabase/functions/     # Edge functions (Deno; excluded from tsconfig/eslint): send-invite, support-access
+supabase/functions/     # Edge functions (Deno; excluded from tsconfig/eslint): send-invite, support-access, coaching-run
+                        #   coaching-run/index.ts is GENERATED (lib/coaching.ts + run.ts): npm run build:functions
 tests/                  # node:test unit tests for lib/ logic
 ```
 
@@ -207,6 +208,11 @@ tests/                  # node:test unit tests for lib/ logic
   (lib/coaching.ts buildTesters). Steps tick off from data (sign in, outline, courses+dogs drawn, first activity); check-ins
   (day 14, 30) are done when sent. "Mark sent" inserts admin_access_log action "coaching sent" {step, email}; a step is due
   again 4 days after a touch, overdue 3 days late; later steps wait for sign-in; quiet = no activity 10+ days.
+  Automatic emails: `coaching_settings` (one row, admins only; auto_send, enabled_by). pg_cron "coaching-daily" (13:20 UTC)
+  → pg_net POST to the coaching-run edge function with x-cron-secret (Vault coaching_cron_secret = function secret CRON_SECRET;
+  deployed with Verify JWT off). It sends due sign-in/outline/roster/first-use reminders via Resend (max 30/run, one per person
+  per 20 h, never to admins), logs them as "coaching sent" {auto: true} under enabled_by, and emails the admin a summary with
+  the check-ins and quiet notes to send personally. Command center → Coaching → Automatic emails: switch, Preview today, Send now.
 - Feedback: components/FeedbackButton in the Nav header on every app page opens ContactForm (topic idea, page attached);
   rendered through a portal because the header's backdrop blur traps fixed overlays.
 - Kennels: dogs belong to a kennel (`dogs.kennel_id`), not the land. Each property has a home kennel

@@ -331,6 +331,159 @@ const STEP_STYLE: Record<Coaching["steps"][number]["status"], [string, string]> 
   upcoming: ["radio_button_unchecked", "text-line"],
 };
 
+type CoachingSettings = {
+  auto_send: boolean;
+  enabled_by: string | null;
+  digest_to: string | null;
+  last_run_at: string | null;
+  last_run: { sent?: { name: string; email: string; step: string; error?: string }[]; manual?: number; skipped?: number; source?: string } | null;
+};
+type RunResult = {
+  ok?: boolean;
+  dryRun?: boolean;
+  wouldSend?: { name: string; email: string; step: string }[];
+  sent?: { name: string; email: string; step: string; error?: string }[];
+  manual?: { name: string; email: string | null; property: string | null; what: string }[];
+  skipped?: { email: string | null; why: string }[];
+  error?: string;
+};
+const stepTitle = (id: string) => CADENCE.find((s) => s.id === id)?.title ?? id;
+
+/** The daily job: setup reminders go out by themselves; check-ins and quiet notes stay personal. */
+function AutoEmails({ onChange }: { onChange: () => void }) {
+  const sb = useMemo(() => createClient(), []);
+  const [s, setS] = useState<CoachingSettings | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [me, setMe] = useState<{ id: string; email: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const [{ data: auth }, res] = await Promise.all([sb.auth.getUser(), sb.from("coaching_settings").select("*").eq("id", 1).maybeSingle()]);
+    if (auth.user) setMe({ id: auth.user.id, email: auth.user.email ?? "" });
+    if (res.error) return setMissing(true);
+    setS(res.data as CoachingSettings | null);
+  }, [sb]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function toggle(on: boolean) {
+    setBusy("toggle");
+    setError(null);
+    const { error } = await sb.from("coaching_settings").update({ auto_send: on, enabled_by: me?.id ?? null, updated_at: new Date().toISOString() }).eq("id", 1);
+    setBusy(null);
+    if (error) return setError(errorMessage(error));
+    load();
+  }
+
+  async function run(dryRun: boolean) {
+    if (!dryRun && !window.confirm("Send today's due setup reminders now?")) return;
+    setBusy(dryRun ? "preview" : "send");
+    setError(null);
+    setResult(null);
+    const { data, error } = await sb.functions.invoke("coaching-run", { body: { dryRun } });
+    setBusy(null);
+    let r = data as RunResult | null;
+    if (error) {
+      try {
+        const ctx = (error as { context?: Response }).context;
+        if (ctx && typeof ctx.json === "function") r = (await ctx.json()) as RunResult;
+      } catch {}
+      if (!r?.error) return setError("The coaching-run function isn't deployed yet. See the setup steps in the PR, then try again.");
+    }
+    if (r?.error) return setError(r.error);
+    setResult(r);
+    if (!dryRun) {
+      load();
+      onChange();
+    }
+  }
+
+  if (missing)
+    return (
+      <section className="card text-sm text-bark">
+        <h3 className="h-section mb-1 flex items-center gap-2">
+          <Icon name="schedule_send" className="text-forest" /> Automatic emails
+        </h3>
+        Run the coaching-automation database update to turn on automatic setup reminders.
+      </section>
+    );
+  if (!s) return null;
+  const last = s.last_run;
+  return (
+    <section className="card space-y-3 text-sm">
+      <div className="flex items-center gap-2">
+        <Icon name="schedule_send" className="text-forest" />
+        <h3 className="h-section flex-1">Automatic emails</h3>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={s.auto_send}
+          disabled={busy === "toggle"}
+          onClick={() => toggle(!s.auto_send)}
+          className={`relative h-7 w-12 rounded-full transition ${s.auto_send ? "bg-forest" : "bg-sand-dark"}`}
+        >
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${s.auto_send ? "left-6" : "left-1"}`} />
+          <span className="sr-only">Automatic emails {s.auto_send ? "on" : "off"}</span>
+        </button>
+      </div>
+      <p className="text-bark">
+        {s.auto_send ? "On. " : "Off. "}
+        Every morning at about 8:20 AM Eastern, the sign-in, outline, courses-and-dogs and first-use reminders that are due go out from
+        support@coveytracker.com (one email per person per day, never to admins). Check-ins and quiet notes stay yours: they&apos;re listed in a
+        summary emailed to {s.digest_to || me?.email || "you"}.
+      </p>
+      {s.last_run_at && (
+        <p className="text-xs text-bark">
+          Last run {when(s.last_run_at)} ({last?.source === "cron" ? "daily" : "by hand"}): {last?.sent?.filter((x) => !x.error).length ?? 0} sent
+          {last?.sent?.some((x) => x.error) ? `, ${last.sent.filter((x) => x.error).length} failed` : ""}, {last?.manual ?? 0} for you.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-secondary min-h-0 px-3 py-1.5 text-xs" disabled={!!busy} onClick={() => run(true)}>
+          <Icon name="preview" className="text-[16px]" /> {busy === "preview" ? "Checking…" : "Preview today"}
+        </button>
+        <button className="btn-secondary min-h-0 px-3 py-1.5 text-xs" disabled={!!busy} onClick={() => run(false)}>
+          <Icon name="send" className="text-[16px]" /> {busy === "send" ? "Sending…" : "Send now"}
+        </button>
+      </div>
+      {error && <p className="text-red-700">{error}</p>}
+      {result && (
+        <div className="space-y-1 rounded-xl bg-sand p-3 text-xs">
+          {result.dryRun ? (
+            <>
+              <p className="font-semibold">Would send {result.wouldSend?.length ?? 0} now:</p>
+              {result.wouldSend?.map((w) => (
+                <p key={w.email}>
+                  {w.name} ({w.email}): {stepTitle(w.step)}
+                </p>
+              ))}
+            </>
+          ) : (
+            <>
+              <p className="font-semibold">Sent {result.sent?.filter((x) => !x.error).length ?? 0}:</p>
+              {result.sent?.map((w) => (
+                <p key={w.email} className={w.error ? "text-red-700" : ""}>
+                  {w.name} ({w.email}): {stepTitle(w.step)}
+                  {w.error ? ` · ${w.error}` : ""}
+                </p>
+              ))}
+            </>
+          )}
+          {!!result.manual?.length && <p className="pt-1 font-semibold">Yours to send personally: {result.manual.length}</p>}
+          {!!result.skipped?.length && (
+            <p className="text-bark">
+              Skipped: {result.skipped.map((k) => `${k.email ?? "no email"} (${k.why})`).join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Beta coaching cadence: who needs a touch now, and the message to send. */
 function CoachingTab({ coaching, open, onChange }: { coaching: Coaching[]; open: (id: string) => void; onChange: () => void }) {
   const sb = useMemo(() => createClient(), []);
@@ -353,6 +506,7 @@ function CoachingTab({ coaching, open, onChange }: { coaching: Coaching[]; open:
 
   return (
     <div className="space-y-3">
+      <AutoEmails onChange={onChange} />
       <div className="card space-y-2 text-sm">
         <p className="text-bark">
           Each tester moves through six touches from the day they&apos;re invited: sign in (day 0), outline (1), courses and dogs (3), first use (7),
