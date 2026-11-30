@@ -83,7 +83,7 @@ export function accountSummaries(input: {
       // Offline maps live on each phone, so the command center can't see them: leave that step out.
       const steps = setupSteps({
         hasLocation: p.lat != null && p.lng != null,
-        hasBoundary: !!p.boundary?.length,
+        hasBoundary: !!p.boundary?.some((s) => s.rings?.[0]?.length),
         courses: cs.length,
         coursesOutlined: cs.filter((c) => c.boundary?.length).length,
         dogs: (dogs.get(p.id) ?? []).length,
