@@ -131,6 +131,12 @@ tests/                  # node:test unit tests for lib/ logic
   members see dogs that hunted on their property, and PropertyProvider's dogName falls back to every visible dog.
   Hand-over is then invite + transfer_ownership. Course acres
   are recalculated from the outline on save. Field Mode preselects the course containing the GPS fix.
+- Drawing outlines (Boundaries): `?parcel=<key>` outlines a parcel, `?course=<id>` a course (replace), `?addCourse=<parcel key>`
+  a new course saved with that parcel_id; the map zooms to the parcel/course (`focus`). Linked from Manage → Parcels
+  (Draw outline, Add a course), Manage → Courses and Hunt → Courses ("Not outlined · Draw it"). Three ways to draw: tap
+  the map, walk and drop corners (`bestRecentFix`: most accurate fix of the last 8 s taken where you stand), or walk and
+  trace (`acceptFix` ≤20 m accuracy, ≥3 m moved; then `simplifyPath` 2 m + `closeLoop`). Walking keeps the screen
+  awake (Wake Lock where supported; GPS stops when a web app's screen locks). lib/walk.ts.
 - Popups, tooltips and other user text in Leaflet: build DOM with `textContent`, never innerHTML
   (tooltips get an HTMLElement, not a string).
 - Dog tracks (`public.dog_tracks`): imported from GPX after a hunt (online only), one row per dog,

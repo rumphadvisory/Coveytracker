@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useProperty } from "@/components/PropertyProvider";
 import StatBox, { RatePill } from "@/components/StatBox";
@@ -9,7 +10,7 @@ import { currentSeason } from "@/lib/seasons";
 import { courseStats, fmtPct, fmtRate } from "@/lib/stats";
 
 export default function CoursesPage() {
-  const { courses } = useProperty();
+  const { courses, canManage } = useProperty();
   const [season, setSeason] = useState(currentSeason());
   const { hunts, error } = useHunts(season);
   const stats = hunts ? courseStats(courses, hunts) : [];
@@ -24,7 +25,7 @@ export default function CoursesPage() {
         <Loading />
       ) : courses.length === 0 ? (
         <Empty icon="landscape" title="No courses yet">
-          Add courses in Manage.
+          Add courses in Manage, or draw one on the map in Conserve → Boundaries.
         </Empty>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -35,6 +36,11 @@ export default function CoursesPage() {
                 <span className="text-xs text-bark">
                   {t.hunts} hunt{t.hunts === 1 ? "" : "s"} · {+t.hours.toFixed(2)} h{course.acres ? ` · ${course.acres} ac` : ""}
                 </span>
+                {canManage && (
+                  <Link href={`/boundaries?course=${course.id}`} className={`ml-auto shrink-0 text-xs font-semibold underline ${course.boundary?.length ? "text-bark" : "text-forest"}`}>
+                    {course.boundary?.length ? "Redraw outline" : "Not outlined · Draw it"}
+                  </Link>
+                )}
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <StatBox label="Coveys seen" value={t.coveysSeen} accent="#e76624" />
