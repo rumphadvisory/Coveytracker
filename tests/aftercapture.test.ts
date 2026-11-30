@@ -63,3 +63,21 @@ test("past weather reads the 8 AM hour and converts pressure", () => {
   assert.ok(Math.abs(c.pressure - 30.15) < 0.01);
   assert.throws(() => parsePastConditions({ hourly: { time: hours } }, "2026-11-28"));
 });
+
+import { localTimestamp, weatherLine } from "../lib/scouting.ts";
+
+test("a past covey's date and time become a timestamp in local time", () => {
+  const iso = localTimestamp("2026-11-21", "07:45");
+  const d = new Date(iso);
+  assert.equal(d.getFullYear(), 2026);
+  assert.equal(d.getMonth(), 10);
+  assert.equal(d.getDate(), 21);
+  assert.equal(d.getHours(), 7);
+  assert.equal(d.getMinutes(), 45);
+  assert.equal(new Date(localTimestamp("2026-11-21", "")).getHours(), 8, "no time = 8 AM");
+});
+
+test("weather is kept as one readable line", () => {
+  assert.equal(weatherLine({ weather: "Clear", temperature: "41°F", wind: "NW 6 mph", barometric_pressure: "30.15 inHg" }), "Weather: Clear · 41°F · NW 6 mph · 30.15 inHg");
+  assert.equal(weatherLine({ weather: "", temperature: null }), "");
+});

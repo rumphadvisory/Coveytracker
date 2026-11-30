@@ -154,6 +154,10 @@ tests/                  # node:test unit tests for lib/ logic
   `nearestPointIndex`) and mark coveys (category pointed|flushed|shot) or dog contacts at that point and time; through
   the outbox, notes "Marked after the hunt from the GPS track". `detectStops` (≥45 s within 15 m) on dog tracks lists
   possible points, skipping ones already marked within 40 m / 3 min. Hunt totals stay as entered in Log hunt.
+- Log a past covey (Scout → Record): components/PastCovey, two steps. What (date ≤ today, time, how found: seen/heard/
+  flushed/pointed/shot, size, notes, that hour's weather via fetchPastConditions, editable) then where (tap the map,
+  "I'm standing there", or pasted coordinates). Saved through the outbox as a covey mark (hunt_id null, timestamp from
+  `localTimestamp`, notes + "Weather: …" line, course from the outline it falls in). Scout's log excludes hunt marks.
 - Log hunt for an earlier date fetches that morning's weather (8 AM) via `fetchPastConditions`: forecast API with
   start/end_date for the last 6 days, archive API for older dates.
 - Public routes are `/`, `/login`, `/demo`, `/help`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);

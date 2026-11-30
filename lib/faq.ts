@@ -69,6 +69,13 @@ export const FAQ: FaqSection[] = [
     icon: "my_location",
     items: [
       {
+        id: "past-covey",
+        q: "How do I log a covey I saw on an earlier day?",
+        a: "Conserve, then Scout, then Log a past covey on the map. Pick the date and about what time, how you found it, the covey size and any notes; that morning's weather fills in from the weather service's records and you can change it. Then tap the spot on the map (or tap I'm standing there, or paste coordinates) and save. It shows on the Covey map under that date.",
+        href: "/scout",
+        linkText: "Open Scout",
+      },
+      {
         id: "offline",
         q: "Does it work with no cell signal?",
         a: "Yes. Marking coveys, scouting, logging hunts and covey counts all save on the phone and upload when you're back in range. Open the app once with signal before you go so it has your property, courses and dogs, and save the maps for offline use on the Map page.",
