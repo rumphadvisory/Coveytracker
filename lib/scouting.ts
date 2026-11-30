@@ -107,7 +107,8 @@ export function howLabel(c: string | null | undefined): string | null {
 /** Title for a mark recorded in Scout (or any covey mark). */
 export function scoutTitle(m: Pick<GpsMarkRow, "type" | "category">): string {
   if (m.type === "scout") return isNoteCategory(m.category) ? NOTE_CATEGORIES[m.category].label : "Note";
-  const how = howLabel(m.category);
+  // Hunt marks placed along a track also say how the covey was found.
+  const how = m.category === "pointed" ? "Pointed" : m.category === "shot" ? "Shot" : howLabel(m.category);
   return how ? `Covey · ${how.toLowerCase()}` : "Covey";
 }
 

@@ -34,7 +34,7 @@ app/
     kennels/page.tsx    # Kennels: my kennels, dogs, career stats (kennel only), bring dogs to a property, move dogs, people
     courses/page.tsx    # Course stats
     weather/page.tsx    # Weather dashboard + scenting + hunt advisor
-    map/page.tsx        # Leaflet satellite map (realtime marks)
+    map/page.tsx        # Covey map: layers (parcels, courses, habitat work, coveys, contacts, routes, counts, scout) + time range
     counts/page.tsx     # Fall covey count surveys
     harvest/page.tsx    # Harvest budget calculator
     season/page.tsx     # Season dashboard
@@ -82,6 +82,8 @@ lib/
   setup.ts              # "Get set up" checklist steps (components/SetupChecklist on Home)
   home.ts               # Season status, management calendar, next actions for Home
   nav.ts                # SECTIONS: Home, Hunt, Conserve, Season, Manage and their sub-tabs; sectionFor(path)
+  layers.ts             # Map layers (LAYERS, DEFAULT_LAYERS, parseLayers) + time ranges (rangeFor, seasonRange, inRange)
+  walk.ts               # Walk-the-boundary GPS: acceptFix, bestRecentFix, simplifyPath, closeLoop, accuracyLabel
   habitat.ts            # Habitat kinds, acres, season totals, burn rotation by course, burned share, plan
   insights.ts           # Season → management decisions (best course, harvest pressure, trend, reproduction, dogs, hunt quality)
   demoData.ts           # Seeded sample plantation for /demo
@@ -137,6 +139,11 @@ tests/                  # node:test unit tests for lib/ logic
   the map, walk and drop corners (`bestRecentFix`: most accurate fix of the last 8 s taken where you stand), or walk and
   trace (`acceptFix` ≤20 m accuracy, ≥3 m moved; then `simplifyPath` 2 m + `closeLoop`). Walking keeps the screen
   awake (Wake Lock where supported; GPS stops when a web app's screen locks). lib/walk.ts.
+- Map layers (Covey map): toggles per layer + a time range (this season, last 30 days, last season, all time, dates),
+  saved per device under `coveytracker:map-layers` (kept at sign-out). Dots, routes and habitat work follow the range;
+  outlines always show. Coveys: solid = pointed/scouted, white ring = flushed, dark rim = shot. Routes load only when
+  that layer is on; with more than 4 routes their end labels become tap popups. MapArea kind "work" (dashed = planned)
+  labels on tap only.
 - Popups, tooltips and other user text in Leaflet: build DOM with `textContent`, never innerHTML
   (tooltips get an HTMLElement, not a string).
 - Dog tracks (`public.dog_tracks`): imported from GPX after a hunt (online only), one row per dog,
