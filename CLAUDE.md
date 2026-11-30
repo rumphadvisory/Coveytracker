@@ -213,6 +213,10 @@ tests/                  # node:test unit tests for lib/ logic
   deployed with Verify JWT off). It sends due sign-in/outline/roster/first-use reminders via Resend (max 30/run, one per person
   per 20 h, never to admins), logs them as "coaching sent" {auto: true} under enabled_by, and emails the admin a summary with
   the check-ins and quiet notes to send personally. Command center → Coaching → Automatic emails: switch, Preview today, Send now.
+- Weekly streak (components/StreakCard on Home, lib/streak.ts): weeks in a row (Mon–Sun) with anything logged on the property
+  (hunts, marks of any type, counts, done habitat work; pending outbox rows count). 2 rest weeks per season (Aug–Jul) cover
+  missed weeks automatically; the current week never breaks it, only adds. Milestones 4/8/12/26/52 celebrate once
+  (localStorage `coveytracker:streak-cheer:*`). "At risk" = streak ≥2 and nothing yet this week.
 - Feedback: components/FeedbackButton in the Nav header on every app page opens ContactForm (topic idea, page attached);
   rendered through a portal because the header's backdrop blur traps fixed overlays.
 - Kennels: dogs belong to a kennel (`dogs.kennel_id`), not the land. Each property has a home kennel
