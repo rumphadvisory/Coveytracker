@@ -324,3 +324,25 @@ export function planText(propertyName: string, plan: ScoutPlan, date = new Date(
   plan.steps.forEach((s, i) => lines.push(`  ${i + 1}. ${s.text}`));
   return lines.join("\n");
 }
+
+/** How a covey logged afterward was found: the scouting three plus the hunting two. */
+export const PAST_HOW: { id: string; label: string }[] = [
+  { id: "seen", label: "Seen" },
+  { id: "heard", label: "Heard" },
+  { id: "flushed", label: "Flushed" },
+  { id: "pointed", label: "Pointed" },
+  { id: "shot", label: "Shot" },
+];
+
+/** A local date + "HH:MM" as an ISO timestamp (what the phone's clock would have said then). */
+export function localTimestamp(date: string, time: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  const [hh, mm] = (time || "08:00").split(":").map(Number);
+  return new Date(y, m - 1, d, hh || 0, mm || 0).toISOString();
+}
+
+/** One line of weather kept with a covey logged afterward ("Weather: Clear · 41°F · NW 6 mph · 30.15 inHg"). */
+export function weatherLine(w: { weather?: string | null; temperature?: string | null; wind?: string | null; barometric_pressure?: string | null }): string {
+  const parts = [w.weather, w.temperature, w.wind, w.barometric_pressure].filter((x): x is string => !!x && !!x.trim());
+  return parts.length ? `Weather: ${parts.join(" · ")}` : "";
+}

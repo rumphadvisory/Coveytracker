@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import type { ExtraPoint } from "@/components/MapView";
 import { useProperty } from "@/components/PropertyProvider";
+import PastCovey from "@/components/PastCovey";
 import { useOutbox } from "@/components/QueueSync";
 import { ErrorNote, OfflineNote } from "@/components/ui";
 import { useMarks } from "@/components/useCounts";
@@ -68,6 +69,7 @@ export default function ScoutPage() {
   const [dbReady, setDbReady] = useState<boolean | null>(null);
   const [copied, setCopied] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [past, setPast] = useState(false);
   const fixRef = useRef<Fix | null>(null);
   const hereParcel = fix && farm.parcels.length > 1 ? parcelAt(farm.parcels, fix.lat, fix.lng) : undefined;
 
@@ -106,7 +108,8 @@ export default function ScoutPage() {
   const notes = useMemo(() => marks.filter((m) => m.type === "scout"), [marks]);
   // What was recorded in Scout (coveys with how-found, and notes), newest first.
   const scouted = useMemo(
-    () => marks.filter((m) => m.type === "scout" || (m.type === "covey" && m.category)).sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
+    // Hunt marks placed along a GPS track also carry a category; they belong to their hunt, not this log.
+    () => marks.filter((m) => m.type === "scout" || (m.type === "covey" && m.category && !m.hunt_id)).sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     [marks],
   );
   const queuedIds = new Set(ops.filter((o) => o.kind === "insert" && o.table === "gps_marks").map((o) => o.id));
@@ -306,6 +309,24 @@ export default function ScoutPage() {
               <span className="text-xs opacity-90">Cover, burn, food, sign…</span>
             </button>
           </div>
+
+          {past ? (
+            <PastCovey
+              areas={areas}
+              onDone={(msg) => {
+                setPast(false);
+                if (msg) {
+                  flush();
+                  setFlash(msg);
+                  setTimeout(() => setFlash(null), 2400);
+                }
+              }}
+            />
+          ) : (
+            <button type="button" className="btn-secondary w-full" onClick={() => setPast(true)}>
+              <Icon name="history" /> Log a past covey on the map
+            </button>
+          )}
 
           {flash && (
             <div className="rounded-xl bg-ink px-4 py-2 text-center text-sm font-semibold text-white">
