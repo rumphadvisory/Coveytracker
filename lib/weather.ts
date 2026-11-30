@@ -109,6 +109,52 @@ export function parseConditions(json: OpenMeteoResponse): Conditions {
   };
 }
 
+const HOURLY_VARS =
+  "temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,surface_pressure,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code";
+
+/**
+ * Weather for a past date. The forecast API covers roughly the last few months, but its newest days are the most
+ * reliable; the archive (reanalysis) lags about five days. Recent dates use the forecast API, older ones the archive.
+ */
+export function buildPastWeatherUrl(lat: number, lng: number, date: string, today: string): string {
+  const daysAgo = Math.round((Date.parse(today) - Date.parse(date)) / 864e5);
+  const params = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lng),
+    hourly: HOURLY_VARS,
+    start_date: date,
+    end_date: date,
+    temperature_unit: "fahrenheit",
+    wind_speed_unit: "mph",
+    timezone: "auto",
+  });
+  return daysAgo <= 6 ? `https://api.open-meteo.com/v1/forecast?${params}` : `https://archive-api.open-meteo.com/v1/archive?${params}`;
+}
+
+interface HourlyResponse {
+  hourly?: Record<string, (number | string | null)[]>;
+  hourly_units?: Record<string, string>;
+}
+
+/** Conditions at a local hour (default 8 AM, a typical hunt start) from an hourly response. */
+export function parsePastConditions(json: HourlyResponse, date: string, hour = 8): Conditions {
+  const h = json?.hourly;
+  const times = (h?.time ?? []) as string[];
+  const want = `${date}T${String(hour).padStart(2, "0")}:00`;
+  const i = times.indexOf(want);
+  if (!h || i < 0) throw new Error("No weather for that date");
+  const at: Record<string, number | string | null> = {};
+  for (const [k, v] of Object.entries(h)) at[k] = v[i];
+  if (at.temperature_2m == null) throw new Error("No weather for that date");
+  return { ...parseConditions({ current: at, current_units: json.hourly_units }), fetchedAt: new Date().toISOString() };
+}
+
+export async function fetchPastConditions(lat: number, lng: number, date: string, today: string, hour = 8): Promise<Conditions> {
+  const res = await fetch(buildPastWeatherUrl(lat, lng, date, today));
+  if (!res.ok) throw new Error(`Weather request failed (${res.status})`);
+  return parsePastConditions(await res.json(), date, hour);
+}
+
 /** Text values used to pre-fill a hunt's weather fields. */
 export function huntWeatherFields(c: Conditions) {
   return {

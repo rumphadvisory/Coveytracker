@@ -136,6 +136,13 @@ tests/                  # node:test unit tests for lib/ logic
 - Dog tracks (`public.dog_tracks`): imported from GPX after a hunt (online only), one row per dog,
   `points` = `[lng, lat, unixSeconds][]` thinned to ≥4 s apart (max 3000). Distance skips jumps faster
   than 18 m/s; "moving" = ≥0.6 m/s. The hunt page is `/hunt?id=` (static, so it's cached for offline).
+  A track with dog_id null is the hunter's own route (Garmin Alpha, Apple Watch / onX / Gaia / Strava GPX).
+- Mark along the track (hunt page): after a hunt with no phone out, slide along a track (or tap the map: snaps with
+  `nearestPointIndex`) and mark coveys (category pointed|flushed|shot) or dog contacts at that point and time; through
+  the outbox, notes "Marked after the hunt from the GPS track". `detectStops` (≥45 s within 15 m) on dog tracks lists
+  possible points, skipping ones already marked within 40 m / 3 min. Hunt totals stay as entered in Log hunt.
+- Log hunt for an earlier date fetches that morning's weather (8 AM) via `fetchPastConditions`: forecast API with
+  start/end_date for the last 6 days, archive API for older dates.
 - Public routes are `/`, `/login`, `/demo`, `/help`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);
   everything else requires sign-in and redirects to `/login?next=…`.
 - Invite-only accounts: Supabase "Before User Created" auth hook → `public.hook_invite_only(event)` allows a new email only

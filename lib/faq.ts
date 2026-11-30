@@ -124,6 +124,13 @@ export const FAQ: FaqSection[] = [
         linkText: "Open the map",
       },
       {
+        id: "no-phone",
+        q: "Can we log a hunt afterward if phones aren't allowed in the field?",
+        a: "Yes. Log hunt takes any date and fills in that morning's weather. For covey locations, record your route with something you already carry (a Garmin Alpha, an Apple Watch outdoor walk, onX, Gaia GPS or Strava) and the dogs' Garmin tracks. Afterward, open the hunt, add the GPX files (choose \"Your route\" for yours), tap Start marking, and slide along the route to mark each covey or contact where it happened. Spots where a dog stood still are suggested as possible points.",
+        href: "/hunts",
+        linkText: "Open your hunts",
+      },
+      {
         id: "habitat",
         q: "How do I record a burn or other habitat work?",
         a: "Conserve, then Habitat work. Pick the kind of work (prescribed fire, mowing, discing, food plot, timber, herbicide, predator control, water), Already done or Planned, the date, and where: draw the area on the map, choose a whole course or parcel, or just type the acres. It saves with no signal. Burn rotation shows when each course was last burned and how much of the property burned this season.",
