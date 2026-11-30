@@ -65,6 +65,7 @@ export default function Onboarding() {
   const [propertyId, setPropertyId] = useState<string | null>(null);
   const [courses, setCourses] = useState<string[]>([]);
   const [dogs, setDogs] = useState<string[]>([]);
+  const [kennelName, setKennelName] = useState("");
   const [invite, setInvite] = useState({ email: "", role: "handler" as "handler" | "manager" });
   const [invited, setInvited] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -101,6 +102,7 @@ export default function Onboarding() {
     setBusy(false);
     if (error) return setError(error.message);
     setPropertyId(data.id);
+    setKennelName(`${values.name.trim()} Kennel`);
     try {
       localStorage.setItem("ct:propertyId", data.id);
     } catch {}
@@ -119,6 +121,12 @@ export default function Onboarding() {
       if (dogs.length) {
         const { error } = await sb.from("dogs").insert(dogs.map((name) => ({ name, property_id: propertyId })));
         if (error) throw error;
+      }
+      // Every property gets a home kennel automatically; let them name it here.
+      const name = kennelName.trim();
+      if (name) {
+        const { data: prop } = await sb.from("properties").select("kennel_id").eq("id", propertyId).single();
+        if (prop?.kennel_id) await sb.from("kennels").update({ name: name.slice(0, 120) }).eq("id", prop.kennel_id);
       }
       setStep("team");
     } catch (e) {
@@ -150,7 +158,7 @@ export default function Onboarding() {
         <div>
           <h1 className="h-page">Set up your property</h1>
           <p className="text-sm text-bark">
-            Step {steps.indexOf(step) + 1} of 3 · {step === "property" ? "The property" : step === "roster" ? "Courses and dogs" : "Your team"}
+            Step {steps.indexOf(step) + 1} of 3 · {step === "property" ? "The property" : step === "roster" ? "Courses, dogs and kennel" : "Your team"}
           </p>
         </div>
       </div>
@@ -190,6 +198,14 @@ export default function Onboarding() {
             onAdd={(v) => setCourses((l) => [...l, v])}
             onRemove={(i) => setCourses((l) => l.filter((_, j) => j !== i))}
           />
+          <label className="block">
+            <span className="label">Your kennel&apos;s name</span>
+            <input className="input" value={kennelName} maxLength={120} onChange={(e) => setKennelName(e.target.value)} placeholder="e.g. Pine Hill Kennel" />
+            <span className="mt-1 block text-xs text-bark">
+              Your dogs live in your kennel, not on the land, so each dog keeps one record wherever it hunts. Career stats are
+              visible to your kennel only.
+            </span>
+          </label>
           <QuickList
             label="Dogs"
             placeholder="e.g. Belle"
@@ -199,7 +215,7 @@ export default function Onboarding() {
           />
           <p className="text-xs text-bark">You can add, rename or retire courses and dogs any time in Manage.</p>
           <button className="btn-primary w-full" onClick={saveRoster} disabled={busy}>
-            {courses.length || dogs.length ? "Save & continue" : "Skip for now"} <Icon name="arrow_forward" />
+            {courses.length || dogs.length ? "Save & continue" : "Continue"} <Icon name="arrow_forward" />
           </button>
         </div>
       )}
