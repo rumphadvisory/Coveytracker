@@ -4,8 +4,8 @@ import Icon from "@/components/Icon";
 import WaitlistForm from "@/components/WaitlistForm";
 
 export const metadata = {
-  title: "CoveyTracker · Quail management intelligence",
-  description: "Quail management intelligence: GPS covey mapping, dog performance and harvest analytics for managed quail plantations. Private beta.",
+  title: "CoveyTracker · Wild quail intelligence",
+  description: "Wild quail intelligence: conservation, management and sporting tools for quail plantations and private lands. Private beta.",
 };
 
 const FEATURES: [string, string, string][] = [
@@ -54,7 +54,7 @@ export default function Home() {
             Private beta
           </span>
           <p className="mt-4 text-sm font-semibold uppercase tracking-[0.18em] text-forest">
-            Quail management intelligence
+            Wild quail intelligence
           </p>
           <h1 className="mx-auto mt-2 max-w-2xl font-display text-3xl leading-tight text-ink sm:text-5xl">
             Better birds. Better hunts. Every season.
