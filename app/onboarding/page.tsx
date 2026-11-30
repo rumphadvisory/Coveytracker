@@ -9,7 +9,7 @@ import PropertyFields, { coordsError, parseCoord, type PropertyValues } from "@/
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/data";
 
-type Step = "property" | "roster" | "team";
+type Step = "property" | "outline" | "roster" | "team";
 
 function QuickList({
   label,
@@ -77,6 +77,21 @@ export default function Onboarding() {
     (async () => {
       const { data: accepted } = await sb.rpc("accept_pending_invites");
       const { count } = await sb.from("property_members").select("id", { count: "exact", head: true });
+      // Back from outlining the property (Boundaries → Continue setup): pick up where we left off.
+      const q = new URLSearchParams(window.location.search);
+      const back = q.get("property");
+      const at = q.get("step");
+      if (back && (at === "roster" || at === "team")) {
+        const { data: p } = await sb.from("properties").select("id, name").eq("id", back).maybeSingle();
+        if (p) {
+          setPropertyId(p.id);
+          setValues((v) => ({ ...v, name: p.name }));
+          setKennelName(`${p.name} Kennel`);
+          setStep(at);
+          setHasOthers(true);
+          return;
+        }
+      }
       if ((accepted ?? 0) > 0) router.replace("/home");
       else setHasOthers((count ?? 0) > 0);
     })();
@@ -104,9 +119,11 @@ export default function Onboarding() {
     setPropertyId(data.id);
     setKennelName(`${values.name.trim()} Kennel`);
     try {
+      // Open the app on the new property (outlining happens there next).
       localStorage.setItem("ct:propertyId", data.id);
+      sessionStorage.setItem("ct:session-property", data.id);
     } catch {}
-    setStep("roster");
+    setStep("outline");
   }
 
   async function saveRoster() {
@@ -149,7 +166,8 @@ export default function Onboarding() {
     setInvite({ ...invite, email: "" });
   }
 
-  const steps: Step[] = ["property", "roster", "team"];
+  const steps: Step[] = ["property", "outline", "roster", "team"];
+  const stepName: Record<Step, string> = { property: "The property", outline: "Outline the property", roster: "Courses, dogs and kennel", team: "Your team" };
 
   return (
     <main className="mx-auto max-w-md px-4 py-8">
@@ -158,7 +176,7 @@ export default function Onboarding() {
         <div>
           <h1 className="h-page">Set up your property</h1>
           <p className="text-sm text-bark">
-            Step {steps.indexOf(step) + 1} of 3 · {step === "property" ? "The property" : step === "roster" ? "Courses, dogs and kennel" : "Your team"}
+            Step {steps.indexOf(step) + 1} of {steps.length} · {stepName[step]}
           </p>
         </div>
       </div>
@@ -182,6 +200,42 @@ export default function Onboarding() {
             </Link>
           )}
         </form>
+      )}
+
+      {step === "outline" && (
+        <div className="card space-y-4">
+          <p className="text-sm text-bark">
+            Now draw {values.name.trim() || "the property"}&apos;s boundary. It puts the property on your map, sets your acres,
+            and lets the app know which course you&apos;re standing on. Three ways to do it:
+          </p>
+          <ul className="space-y-2 text-sm">
+            <li className="flex gap-2">
+              <Icon name="upload_file" className="text-forest" />
+              <span>
+                <strong>Upload a file</strong> from onX, Google Earth or a survey (KML, KMZ, GPX or GeoJSON).
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Icon name="directions_walk" className="text-forest" />
+              <span>
+                <strong>Walk the boundary</strong> with your phone, dropping corners or tracing as you go.
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Icon name="touch_app" className="text-forest" />
+              <span>
+                <strong>Tap the corners</strong> on the satellite map.
+              </span>
+            </li>
+          </ul>
+          <a href="/boundaries?setup=1" className="btn-primary w-full">
+            <Icon name="polyline" /> Outline it now
+          </a>
+          <button className="btn-ghost w-full" onClick={() => setStep("roster")}>
+            Skip for now <Icon name="arrow_forward" />
+          </button>
+          <p className="text-xs text-bark">Several separate tracts? Outline them all: each one becomes a parcel of the farm.</p>
+        </div>
       )}
 
       {step === "roster" && (
@@ -265,7 +319,7 @@ export default function Onboarding() {
             <Icon name="check_circle" /> {invited.length ? "Done: go to Home" : "Skip for now: go to Home"}
           </button>
           <p className="text-center text-xs text-bark">
-            Home has a short checklist for the rest: outlining the property and courses, season dates and offline maps.
+            Home has a short checklist for the rest: drawing your courses, season dates and offline maps.
           </p>
         </div>
       )}
