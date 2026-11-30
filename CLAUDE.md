@@ -124,7 +124,8 @@ tests/                  # node:test unit tests for lib/ logic
   A property is the farm; its boundary shapes are parcels (stable `id`, `status` active|development|not_hunted;
   `rings: []` = named but not outlined yet). `courses.parcel_id` links a course to a parcel id (or name for
   older parcels); otherwise courses are placed by where their outline sits. Home shows FarmOverview (map of
-  parcels, opens on the parcel you're standing in) when a farm has 2+ parcels; Manage → Parcels edits them.
+  parcels, opens on the parcel you're standing in) when a farm has 2+ parcels, else PropertyMap (outline, courses, this
+  season's coveys, plus Outline / Add a course prompts; "Put it on the map" when there's no location or outline); Manage → Parcels edits them.
   `merge_properties(p_target, p_source)` folds a property the caller owns into another as a parcel
   (moves dogs with same-name merge, courses, hunts, marks, counts, tracks, members, invites; deletes source).
   `split_parcel(p_property, p_parcel, p_name, p_courses)` reverses it: the parcel becomes a new property owned by

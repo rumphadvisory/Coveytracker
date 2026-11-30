@@ -19,8 +19,9 @@ const MapView = dynamic(() => import("./MapView"), {
 });
 
 /**
- * The farm at a glance for farms with more than one parcel: a map of every parcel (colored by
- * status), a parcel picker, and a parcel view. Opens on the parcel you're standing in.
+ * The farm at a glance. Farms with more than one parcel get a map of every parcel (colored by
+ * status), a parcel picker, and a parcel view that opens on the parcel you're standing in; a property
+ * with one parcel (or none outlined) gets PropertyMap.
  */
 export default function FarmOverview({ hunts, marks, season }: { hunts: HuntWithRuns[]; marks: GpsMarkRow[]; season: string }) {
   const { property, courses, courseName, dogName } = useProperty();
@@ -59,7 +60,7 @@ export default function FarmOverview({ hunts, marks, season }: { hunts: HuntWith
       .catch(() => {});
   }, [parcels]);
 
-  if (parcels.length < 2) return null;
+  if (parcels.length < 2) return <PropertyMap parcel={parcels[0] ?? null} marks={marks} season={season} />;
   const sel = parcels.find((p) => p.key === selected) ?? null;
 
   const seasonHunts = hunts.filter((h) => h.season === season);
@@ -192,6 +193,95 @@ export default function FarmOverview({ hunts, marks, season }: { hunts: HuntWith
               </Link>
               .
             </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Home's map for a property with one parcel or none outlined yet: the outline, its courses and this
+ * season's coveys, plus the next step (outline the property, add a course) when something's missing.
+ */
+function PropertyMap({ parcel, marks, season }: { parcel: Parcel | null; marks: GpsMarkRow[]; season: string }) {
+  const { property, courses, courseName, dogName, canManage, readOnly } = useProperty();
+  const outlined = !!parcel?.hasOutline;
+  const drawn = courses.filter((c) => c.boundary?.length);
+  const home = property.lat != null && property.lng != null ? { lat: property.lat, lng: property.lng } : null;
+  const coveys = marks.filter((m) => m.season === season && m.type === "covey");
+  const outlineHref = parcel ? `/boundaries?parcel=${encodeURIComponent(parcel.key)}` : "/boundaries";
+  const canEdit = canManage && !readOnly;
+  const areas: MapArea[] = [
+    ...(outlined
+      ? [{ id: `parcel:${parcel!.key}`, label: `${parcel!.name} · ${formatAcres(parcel!.acres)}`, color: "#ffffff", shapes: [parcel!.shape], kind: "property" as const, showLabel: true, fillOpacity: 0.06 }]
+      : []),
+    ...drawn.map((c) => ({
+      id: `course:${c.id}`,
+      label: `${c.name} · ${formatAcres(totalAcres(c.boundary))}`,
+      color: courseColor(courses, c.id),
+      shapes: c.boundary!,
+      kind: "course" as const,
+    })),
+  ];
+
+  // Nothing to put on a map yet: no location, outline or drawn course.
+  if (!home && areas.length === 0 && coveys.length === 0) {
+    return (
+      <section className="card space-y-2">
+        <h2 className="h-section flex items-center gap-2">
+          <Icon name="map" className="text-forest" /> Put {property.name} on the map
+        </h2>
+        <p className="text-sm text-bark">Outline the property and its courses, and Home opens on your map with this season&apos;s coveys.</p>
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <Link href={outlineHref} className="btn-primary min-h-0 py-2 text-sm">
+              <Icon name="polyline" className="text-[18px]" /> Outline the property
+            </Link>
+            <Link href="/manage" className="btn-secondary min-h-0 py-2 text-sm">
+              <Icon name="location_on" className="text-[18px]" /> Set its location
+            </Link>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section className="card space-y-3">
+      <div className="flex items-center gap-2">
+        <Icon name="map" className="text-forest" />
+        <h2 className="h-section flex-1">{parcel?.name && parcel.name !== property.name ? parcel.name : "The property"}</h2>
+        <Link href="/map" className="btn-ghost min-h-0 px-2 py-1 text-xs">
+          <Icon name="layers" className="text-[16px]" /> Covey map
+        </Link>
+      </div>
+      <MapView
+        className="h-[42vh] min-h-[260px]"
+        marks={coveys}
+        areas={areas}
+        courseName={courseName}
+        dogName={dogName}
+        home={home}
+        showLegend={false}
+        fitKey={`property|${property.id}|${outlined ? "outline" : "none"}|${drawn.length}`}
+        focus={outlined ? parcel!.shape.rings[0].map(([lng, lat]) => [lat, lng] as [number, number]) : undefined}
+      />
+      <p className="-mt-1 text-xs text-bark">
+        {outlined ? formatAcres(parcel!.acres) : "Not outlined yet"} · {courses.length} course{courses.length === 1 ? "" : "s"}
+        {courses.length > drawn.length ? ` (${courses.length - drawn.length} not drawn)` : ""} · {coveys.length} covey{coveys.length === 1 ? "" : "s"} this season
+      </p>
+      {canEdit && (!outlined || courses.length === 0 || courses.length > drawn.length) && (
+        <div className="flex flex-wrap gap-2">
+          {!outlined && (
+            <Link href={outlineHref} className="btn-primary min-h-0 py-2 text-sm">
+              <Icon name="polyline" className="text-[18px]" /> Outline the property
+            </Link>
+          )}
+          {parcel && (courses.length === 0 || courses.length > drawn.length) && (
+            <Link href={courses.length === 0 ? `/boundaries?addCourse=${encodeURIComponent(parcel.key)}` : "/courses"} className="btn-secondary min-h-0 py-2 text-sm">
+              <Icon name="add_location_alt" className="text-[18px]" /> {courses.length === 0 ? "Add a course" : "Draw your courses"}
+            </Link>
           )}
         </div>
       )}
