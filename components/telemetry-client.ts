@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/client";
 import { deviceSummary, newThrottle, shouldSend } from "@/lib/telemetry";
+import { readSupport } from "@/lib/support";
 import type { ClientEventKind } from "@/types/database";
 
 const throttle = newThrottle();
@@ -24,6 +25,7 @@ export function device(): string {
 export function reportEvent(kind: ClientEventKind, message: string, detail?: Record<string, unknown>) {
   try {
     if (typeof window === "undefined" || !navigator.onLine) return;
+    if (readSupport()) return; // an admin helping an account: not the account's own trouble
     if (!shouldSend(throttle, kind, message)) return;
     const sb = createClient();
     void sb

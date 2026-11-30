@@ -10,6 +10,7 @@ import ScentingBadge from "@/components/ScentingBadge";
 import SeasonSettings from "@/components/SeasonSettings";
 import SetupChecklist from "@/components/SetupChecklist";
 import InstallBanner from "@/components/InstallBanner";
+import SupportAccessNotice from "@/components/SupportAccessNotice";
 import FarmOverview from "@/components/FarmOverview";
 import { useCachedQuery } from "@/components/useCachedQuery";
 import { useCounts, useMarks } from "@/components/useCounts";
@@ -115,6 +116,7 @@ export default function HomePage() {
         </div>
         <h1 className="h-page">{property.name}</h1>
       </div>
+      <SupportAccessNotice />
       <div className="grid grid-cols-3 gap-2">
         <Link href="/field" className="btn-primary min-h-[56px] flex-col gap-0 px-2 py-2 text-sm">
           <Icon name="my_location" /> Start hunt

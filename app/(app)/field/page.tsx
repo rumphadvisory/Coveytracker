@@ -14,6 +14,7 @@ import { enqueue, insertOp, removeQueuedRow } from "@/lib/outbox";
 import { useOutbox } from "@/components/QueueSync";
 import { currentSeason } from "@/lib/seasons";
 import { fetchConditions, huntWeatherFields } from "@/lib/weather";
+import { isReadOnlyError } from "@/lib/support";
 
 const FRESH_FIX_MS = 20_000;
 
@@ -155,7 +156,7 @@ export default function FieldPage() {
       setFlash(type === "covey" ? "Covey marked" : `Contact: ${dogName(dogId)}`);
       setTimeout(() => setFlash(null), 1600);
     } catch (e) {
-      setError(`Couldn't get a GPS fix: ${errorMessage(e)}`);
+      setError(isReadOnlyError(e) ? errorMessage(e) : `Couldn't get a GPS fix: ${errorMessage(e)}`);
     } finally {
       setBusy(null);
       setPicker(false);

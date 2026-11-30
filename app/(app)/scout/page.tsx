@@ -30,6 +30,7 @@ import {
 import { seasonForDate } from "@/lib/seasons";
 import { farmParcels, parcelAt } from "@/lib/parcels";
 import type { GpsMarkRow } from "@/types/database";
+import { isReadOnlyError } from "@/lib/support";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
@@ -156,7 +157,7 @@ export default function ScoutPage() {
           : { kind, fix: f, category: null, note: "" },
       );
     } catch (e) {
-      setError(`Couldn't get a GPS fix: ${errorMessage(e)}`);
+      setError(isReadOnlyError(e) ? errorMessage(e) : `Couldn't get a GPS fix: ${errorMessage(e)}`);
     } finally {
       setBusy(null);
     }

@@ -189,6 +189,18 @@ export type DogTrackRow = {
   created_at: string;
 }
 
+/** A platform admin's temporary manager access to a property (Command center → support access). */
+export type SupportSessionRow = {
+  id: string;
+  property_id: string;
+  admin_id: string;
+  reason: string | null;
+  started_at: string;
+  expires_at: string;
+  ended_at: string | null;
+  ended_by: string | null;
+};
+
 export type HabitatKind = "burn" | "mow" | "disc" | "food_plot" | "timber" | "herbicide" | "predator" | "water" | "other";
 
 export type HabitatWorkRow = {
@@ -301,6 +313,7 @@ export type Database = {
       kennel_members: Table<KennelMemberRow, "kennel_id" | "user_id">;
       property_guest_dogs: Table<PropertyGuestDogRow, "property_id" | "dog_id">;
       habitat_work: Table<HabitatWorkRow, "property_id" | "season" | "kind">;
+      support_sessions: Table<SupportSessionRow, "property_id" | "admin_id" | "expires_at">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
     };
     Views: { [_ in never]: never };
@@ -317,6 +330,11 @@ export type Database = {
       move_dog: { Args: { p_dog: string; p_kennel: string }; Returns: undefined };
       split_parcel: { Args: { p_property: string; p_parcel: string; p_name: string; p_courses?: string[] }; Returns: string };
       admin_invite_tester: { Args: { p_email: string; p_name?: string | null }; Returns: undefined };
+      admin_start_support: {
+        Args: { p_property: string; p_reason?: string | null; p_days?: number };
+        Returns: { session_id: string; expires_at: string; property_name: string; owner_email: string | null; owner_name: string | null }[];
+      };
+      end_support: { Args: { p_session: string }; Returns: undefined };
       admin_users: { Args: Record<PropertyKey, never>; Returns: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] };
       member_role: { Args: { p_property: string }; Returns: string | null };
     };

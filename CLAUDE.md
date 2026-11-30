@@ -91,7 +91,7 @@ public/sw.js            # Service worker: network-first pages, cache-first stati
 public/manifest.json    # PWA manifest (start_url /home) + icon-*.png
 types/database.ts       # DB types (hand-maintained; keep as `type`, not `interface`)
 supabase/migrations/    # SQL schema, triggers, RPCs, RLS
-supabase/functions/     # Edge functions (Deno; excluded from tsconfig/eslint): send-invite
+supabase/functions/     # Edge functions (Deno; excluded from tsconfig/eslint): send-invite, support-access
 tests/                  # node:test unit tests for lib/ logic
 ```
 
@@ -194,6 +194,13 @@ tests/                  # node:test unit tests for lib/ logic
   deployed from the Supabase dashboard; secret RESEND_API_KEY; checks is_platform_admin with the caller's JWT, never a
   service key) → `admin_invite_tester()` (upserts waitlist + invited_at, logs) + branded Resend email. If the function
   isn't deployed it records the invite and falls back to mailto. Support replies still open the admin's email (mailto).
+- Support access (Command center → account → Help this account): "Open in app · view only" any time (sessionStorage
+  `ct:support` {propertyId, mode view|support}; PropertyProvider loads that property alone, writes no ct:cache, switching off;
+  `enqueue` throws ReadOnlyError in view mode; SupportStrip in the Nav header + Exit, which clears IndexedDB). "Turn on support
+  access" → `support-access` edge function → `admin_start_support()` (7 days, logged) + owner email (mailto fallback).
+  `public.support_sessions`; `member_role()` returns 'manager' for an admin with an active session (never owner; admin is
+  not added to the team or kennel). Owners/managers see SupportAccessNotice on Home and Manage → Team and can `end_support()`.
+  Telemetry is muted while in support mode.
 - Feedback: components/FeedbackButton in the Nav header on every app page opens ContactForm (topic idea, page attached);
   rendered through a portal because the header's backdrop blur traps fixed overlays.
 - Kennels: dogs belong to a kennel (`dogs.kennel_id`), not the land. Each property has a home kennel

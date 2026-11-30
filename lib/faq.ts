@@ -245,6 +245,13 @@ export const FAQ: FaqSection[] = [
         a: "The people you invite, and the CoveyTracker team who run and support the service. We never sell your data. Our Privacy Policy and Terms explain how data is used and protected.",
       },
       {
+        id: "support-access",
+        q: "Can CoveyTracker support make changes to my property?",
+        a: "Only when you ask us to help and we turn on support access. Then, for up to 7 days, support can update your records like a manager (fix an outline, add a course or dog, correct a hunt) but can't delete your property or change its owner. You'll get an email, owners and managers see a notice on Home and in Manage, then Team, and you can tap End access at any time. Every time we open or change an account it's recorded.",
+        href: "/manage",
+        linkText: "Open Manage",
+      },
+      {
         id: "research",
         q: "Do you work with researchers and conservation groups?",
         a: "Yes, we're building partnerships with universities and conservation non-profits on bobwhite quail and habitat. If your organization is interested, choose Research or conservation partnership below.",

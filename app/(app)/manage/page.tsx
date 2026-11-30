@@ -13,6 +13,7 @@ import { cacheClear } from "@/lib/cache";
 import { totalQueued } from "@/lib/outbox";
 import { ErrorNote, PageHeader } from "@/components/ui";
 import type { MemberListRow, PropertyInviteRow, Role } from "@/types/database";
+import SupportAccessNotice from "@/components/SupportAccessNotice";
 
 function Section({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
   return (
@@ -354,6 +355,7 @@ export default function ManagePage() {
         </div>
 
         <Section title="Team" icon="group">
+          <SupportAccessNotice compact />
           <ul className="divide-y divide-line">
             {members.map((m) => (
               <li key={m.id} className="flex items-center gap-2 py-2 text-sm">

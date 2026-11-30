@@ -21,6 +21,7 @@ import {
 import { formatAcres } from "@/lib/areas";
 import { errorMessage } from "@/lib/data";
 import { createClient } from "@/lib/supabase/client";
+import { activeSession, supportNoticeEmail, timeLeft, untilLabel, writeSupport, type SupportSessionRow } from "@/lib/support";
 import { currentSeason } from "@/lib/seasons";
 import type { ClientEventRow, PlatformAdminRow, SupportTicketRow, WaitlistRow } from "@/types/database";
 
@@ -379,6 +380,7 @@ function AccountDetail({ data, id, back, summary }: { data: Data; id: string; ba
           {n(summary.counts, "covey count")}
         </p>
       </section>
+      <SupportPanel propertyId={id} propertyName={p.name} ownerEmail={summary.ownerEmail ?? null} email={email} />
       <div className="grid gap-3 md:grid-cols-2">
         <section className="card space-y-1 text-sm">
           <h3 className="h-section">Team</h3>
@@ -437,6 +439,151 @@ function AccountDetail({ data, id, back, summary }: { data: Data; id: string; ba
       </section>
       <p className="text-xs text-bark">Viewing this account was recorded in the admin access log.</p>
     </div>
+  );
+}
+
+/** Open the account in the app: view only any time, or with support access (temporary manager). */
+function SupportPanel({ propertyId, propertyName, ownerEmail, email }: { propertyId: string; propertyName: string; ownerEmail: string | null; email: Map<string, string> }) {
+  const sb = useMemo(() => createClient(), []);
+  const [me, setMe] = useState<string | null>(null);
+  const [rows, setRows] = useState<SupportSessionRow[] | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const [{ data: auth }, res] = await Promise.all([
+      sb.auth.getUser(),
+      sb.from("support_sessions").select("*").eq("property_id", propertyId).order("started_at", { ascending: false }).limit(20),
+    ]);
+    setMe(auth.user?.id ?? null);
+    if (res.error) {
+      setRows([]);
+      if (/support_sessions|schema cache|does not exist/i.test(res.error.message)) setError("Run the support-access database update to turn on support access.");
+      return;
+    }
+    setRows((res.data ?? []) as SupportSessionRow[]);
+  }, [sb, propertyId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const now = Date.now();
+  const mine = activeSession((rows ?? []).filter((r) => r.admin_id === me), now);
+
+  function open(mode: "view" | "support") {
+    writeSupport(mode === "support" && mine ? { propertyId, propertyName, mode, sessionId: mine.id, expiresAt: mine.expires_at } : { propertyId, propertyName, mode: "view" });
+    void sb.from("admin_access_log").insert({ action: mode === "view" ? "view as (read only)" : "open with support access", property_id: propertyId }).then(() => {}, () => {});
+    window.location.href = "/home";
+  }
+
+  async function start() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { data, error } = await sb.functions.invoke("support-access", { body: { property_id: propertyId, reason: reason.trim() || null } });
+    if (!error && (data as { ok?: boolean } | null)?.ok) {
+      const d = data as { emailed?: boolean; expires_at: string };
+      setNotice(`Support access is on until ${untilLabel(d.expires_at)}. ${d.emailed ? `We emailed ${ownerEmail ?? "the owner"}.` : "The owner will see it on Home."}`);
+      setBusy(false);
+      setReason("");
+      return load();
+    }
+    let detail = "";
+    try {
+      const ctx = (error as { context?: Response } | null)?.context;
+      if (ctx && typeof ctx.json === "function") detail = ((await ctx.json()) as { error?: string }).error ?? "";
+    } catch {}
+    if (detail && !/not found|failed to send a request/i.test(detail)) {
+      setBusy(false);
+      setError(detail);
+      return load();
+    }
+    // The support-access function isn't deployed: turn it on directly and email the owner from your mail app.
+    const rec = await sb.rpc("admin_start_support", { p_property: propertyId, p_reason: reason.trim() || null, p_days: 7 });
+    setBusy(false);
+    if (rec.error) return setError(/admin_start_support|schema cache/.test(rec.error.message) ? "Run the support-access database update first." : errorMessage(rec.error));
+    const r = (rec.data as { expires_at: string; owner_email: string | null; owner_name: string | null; property_name: string }[] | null)?.[0];
+    if (r?.owner_email) {
+      const mail = supportNoticeEmail({ ownerName: r.owner_name ?? "", propertyName: r.property_name, expiresAt: r.expires_at, reason: reason.trim() || null });
+      window.location.href = `mailto:${r.owner_email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+    }
+    setNotice(`Support access is on until ${r ? untilLabel(r.expires_at) : "next week"}. Automatic email isn't set up yet, so your email app opened with a note to the owner.`);
+    setReason("");
+    load();
+  }
+
+  async function end(id: string) {
+    setBusy(true);
+    setError(null);
+    const { error } = await sb.rpc("end_support", { p_session: id });
+    setBusy(false);
+    if (error) return setError(errorMessage(error));
+    setNotice("Support access ended.");
+    load();
+  }
+
+  return (
+    <section className="card space-y-3 text-sm">
+      <h3 className="h-section flex items-center gap-2">
+        <Icon name="support_agent" className="text-covey" /> Help this account
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-secondary" onClick={() => open("view")}>
+          <Icon name="visibility" /> Open in app · view only
+        </button>
+        {mine && (
+          <button type="button" className="btn-primary" onClick={() => open("support")}>
+            <Icon name="edit" /> Open in app · make changes
+          </button>
+        )}
+      </div>
+      {mine ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-covey/10 p-3">
+          <span className="min-w-0 flex-1">
+            <strong>Support access is on</strong> until {untilLabel(mine.expires_at)} ({timeLeft(mine.expires_at, now)}).{mine.reason ? ` Reason: ${mine.reason}` : ""}
+          </span>
+          <button type="button" className="btn-ghost min-h-0 px-3 py-1.5" disabled={busy} onClick={() => end(mine.id)}>
+            End support access
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-2 rounded-xl border border-line p-3">
+          <p className="text-bark">
+            To make changes for the owner, turn on support access. You&apos;ll act as a manager for 7 days (no deleting the property or changing its owner). The owner is
+            emailed, sees it on Home and can end it any time.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <input className="input min-w-[12rem] flex-1 py-1.5" placeholder="What you're helping with (shown to the owner)" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+            <button type="button" className="btn-primary min-h-0 py-1.5" disabled={busy || rows == null} onClick={start}>
+              <Icon name="key" /> {busy ? "Turning on…" : "Turn on support access"}
+            </button>
+          </div>
+        </div>
+      )}
+      {notice && <p className="text-forest">{notice}</p>}
+      {error && <p className="text-red-700">{error}</p>}
+      {rows && rows.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-bark">Support access history ({rows.length})</summary>
+          <ul className="mt-2 space-y-1">
+            {rows.map((r) => (
+              <li key={r.id} className="flex flex-wrap justify-between gap-2 text-bark">
+                <span>
+                  {when(r.started_at)} · {email.get(r.admin_id) ?? "admin"}
+                  {r.reason ? ` · ${r.reason}` : ""}
+                </span>
+                <span>
+                  {r.ended_at ? `ended ${when(r.ended_at)}${r.ended_by && r.ended_by !== r.admin_id ? ` by ${email.get(r.ended_by) ?? "the owner"}` : ""}` : new Date(r.expires_at).getTime() > now ? "on" : "expired"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }
 
