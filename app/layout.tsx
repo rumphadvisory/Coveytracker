@@ -7,7 +7,7 @@ const body = DM_Sans({ subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
   title: "CoveyTracker",
-  description: "GPS covey mapping & hunting-dog performance analytics for quail plantations.",
+  description: "Wild quail intelligence: conservation, management and sporting tools for quail plantations and private lands.",
   manifest: "/manifest.json",
   // Private beta: keep the whole site out of search engines for now (see also app/robots.ts).
   robots: { index: false, follow: false },

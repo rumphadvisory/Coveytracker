@@ -1,7 +1,7 @@
 {
   "name": "CoveyTracker",
   "short_name": "CoveyTracker",
-  "description": "GPS covey mapping & hunting-dog performance analytics for quail plantations.",
+  "description": "Wild quail intelligence: conservation, management and sporting tools for quail plantations and private lands.",
   "start_url": "/home",
   "scope": "/",
   "display": "standalone",
