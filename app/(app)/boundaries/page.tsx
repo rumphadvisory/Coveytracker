@@ -85,6 +85,9 @@ export default function BoundariesPage() {
   // Outlining one course (?course=<id>), or adding a new course on a parcel (?addCourse=<parcel id>).
   const [targetCourseId, setTargetCourseId] = useState<string | null>(null);
   const [addToKey, setAddToKey] = useState<string | null>(null);
+  // Opened from onboarding (step 2: outline the property): show where you are in setup and the way back.
+  const [setup, setSetup] = useState(false);
+  const continueSetup = `/onboarding?property=${property.id}&step=roster`;
   const targetCourse = courses.find((c) => c.id === targetCourseId) ?? null;
   const addToParcel = parcels.find((p) => p.key === addToKey) ?? null;
   useEffect(() => {
@@ -93,6 +96,7 @@ export default function BoundariesPage() {
     if (k) setTarget(k);
     if (c) setTargetCourseId(c);
     if (a) setAddToKey(a);
+    if (q.get("setup")) setSetup(true);
     if (k || c || a) setMode("draw");
   }, []);
   const clearTargets = () => {
@@ -428,6 +432,18 @@ export default function BoundariesPage() {
           >
             <Icon name="content_copy" className="text-[16px]" /> Copy SQL
           </button>
+        </div>
+      )}
+      {setup && (
+        <div className="mb-3 space-y-2 rounded-xl border-2 border-forest bg-white p-3 text-sm">
+          <p className="font-semibold text-forest-dark">Setting up {property.name} · Step 2 of 4: outline the property</p>
+          <p className="text-bark">
+            Upload a boundary file (onX, Google Earth, a survey: KML, KMZ, GPX or GeoJSON), walk the boundary with your phone,
+            or tap the corners on the map. Then Save. Your courses come next.
+          </p>
+          <a href={continueSetup} className={`${notice ? "btn-primary" : "btn-ghost"} min-h-0 py-1.5 text-sm`}>
+            {notice ? "Continue setup" : "Skip for now"} <Icon name="arrow_forward" className="text-[18px]" />
+          </a>
         </div>
       )}
       {notice && (

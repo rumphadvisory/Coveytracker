@@ -9,7 +9,7 @@ import { setupSteps } from "@/lib/setup";
 
 /** "Get set up" card on Home for owners and managers, until every step is done (or it's hidden). */
 export default function SetupChecklist({ seasonConfirmed, onSeason }: { seasonConfirmed: boolean; onSeason: () => void }) {
-  const { sb, property, courses, dogs, canManage } = useProperty();
+  const { sb, property, courses, dogs, canManage, support } = useProperty();
   const hideKey = `ct:setup-hidden:${property.id}`;
   const [hidden, setHidden] = useState(true);
   const [teamSize, setTeamSize] = useState<number | null>(null);
@@ -39,10 +39,11 @@ export default function SetupChecklist({ seasonConfirmed, onSeason }: { seasonCo
     };
   }, [sb, property.id]);
 
-  if (!canManage || hidden) return null;
+  // Support "view as" shows what the owner sees.
+  if ((!canManage && !support) || hidden) return null;
   const steps = setupSteps({
     hasLocation: property.lat != null && property.lng != null,
-    hasBoundary: !!property.boundary?.length,
+    hasBoundary: !!property.boundary?.some((p) => p.rings?.[0]?.length),
     courses: courses.length,
     coursesOutlined: courses.filter((c) => c.boundary?.length).length,
     dogs: dogs.length,

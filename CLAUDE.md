@@ -21,7 +21,7 @@ app/
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
   auth/callback/        # Magic link + token_hash exchange
   auth/signout/         # POST sign out
-  onboarding/page.tsx   # Create property → courses/dogs → invite team
+  onboarding/page.tsx   # Create property → outline it (/boundaries?setup=1, back via ?property=&step=roster) → courses/dogs/kennel → invite team
   (app)/
     layout.tsx          # PropertyProvider + Nav (auth required)
     home/page.tsx       # Landing: season countdown, Up next actions, conditions + 7-day scenting forecast, season to date, calendar
