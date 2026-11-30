@@ -13,7 +13,8 @@ import InstallBanner from "@/components/InstallBanner";
 import SupportAccessNotice from "@/components/SupportAccessNotice";
 import FarmOverview from "@/components/FarmOverview";
 import { useCachedQuery } from "@/components/useCachedQuery";
-import { useCounts, useMarks } from "@/components/useCounts";
+import { useCounts, useHabitat, useMarks } from "@/components/useCounts";
+import StreakCard from "@/components/StreakCard";
 import { useHunts } from "@/components/useHunts";
 import { ALL } from "@/lib/data";
 import { DEFAULT_HARVEST_RATE, harvestLine } from "@/lib/harvest";
@@ -46,6 +47,17 @@ export default function HomePage() {
   const { hunts } = useHunts(ALL);
   const { counts } = useCounts(ALL);
   const { marks } = useMarks(ALL);
+  const { work } = useHabitat();
+  // Anything logged on the property counts toward the weekly streak.
+  const streakDates = useMemo(
+    () => [
+      ...(hunts ?? []).map((h) => h.date),
+      ...(marks ?? []).map((m) => m.timestamp),
+      ...(counts ?? []).map((c) => c.date),
+      ...(work ?? []).filter((w) => w.status === "done").map((w) => w.date),
+    ],
+    [hunts, marks, counts, work],
+  );
   const [editSeason, setEditSeason] = useState(false);
 
   const hasCenter = property.lat != null && property.lng != null;
@@ -128,6 +140,8 @@ export default function HomePage() {
           <Icon name="edit_note" /> Log hunt
         </Link>
       </div>
+
+      {(hunts || marks) && <StreakCard dates={streakDates} />}
 
       <FarmOverview hunts={hunts ?? []} marks={marks ?? []} season={thisSeason} />
 

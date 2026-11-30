@@ -245,6 +245,13 @@ export const FAQ: FaqSection[] = [
         a: "The people you invite, and the CoveyTracker team who run and support the service. We never sell your data. Our Privacy Policy and Terms explain how data is used and protected.",
       },
       {
+        id: "streak",
+        q: "What is the weekly streak on Home?",
+        a: "It counts the weeks in a row that something was logged on your property: a hunt, a covey, a dog contact, a scout note, a covey count or a finished habitat job. Weeks run Monday to Sunday, so a weekend hunt counts for its week, and everyone on the team adds to it. Each season (August to July) you get two rest weeks that cover a missed week automatically, so a rained-out week doesn't end it. Steady records are what make the population trend, harvest budget and reports trustworthy.",
+        href: "/home",
+        linkText: "Open Home",
+      },
+      {
         id: "support-access",
         q: "Can CoveyTracker support make changes to my property?",
         a: "Only when you ask us to help and we turn on support access. Then, for up to 7 days, support can update your records like a manager (fix an outline, add a course or dog, correct a hunt) but can't delete your property or change its owner. You'll get an email, owners and managers see a notice on Home and in Manage, then Team, and you can tap End access at any time. Every time we open or change an account it's recorded.",
