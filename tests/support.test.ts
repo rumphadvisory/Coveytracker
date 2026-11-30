@@ -8,7 +8,7 @@ test("FAQ search matches every word, across question and answer", () => {
   assert.ok(all >= 20);
   assert.equal(searchFaq("").reduce((a, s) => a + s.items.length, 0), all);
   const garmin = searchFaq("garmin gpx");
-  assert.deepEqual(garmin.flatMap((s) => s.items.map((i) => i.id)), ["garmin", "boundary"]); // boundary files can come from Garmin too
+  assert.deepEqual(garmin.flatMap((s) => s.items.map((i) => i.id)), ["garmin", "boundary", "no-phone"]); // boundary files and after-the-hunt tracks can come from Garmin too
   assert.ok(searchFaq("signal").some((s) => s.items.some((i) => i.id === "offline")));
   assert.equal(searchFaq("zzzz nothing").length, 0);
   // FAQ ids are unique (used as page anchors)

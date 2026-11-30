@@ -148,3 +148,52 @@ export function formatDuration(s: number): string {
   const m = Math.round((s % 3600) / 60);
   return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 }
+
+/** Index of the track point nearest a spot on the map (for snapping a tap to the track). */
+export function nearestPointIndex(points: TrackPoint[], lat: number, lng: number): number {
+  let best = -1;
+  let bestD = Infinity;
+  points.forEach((p, i) => {
+    const d = haversine([lng, lat], p);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+export interface Stop {
+  lat: number;
+  lng: number;
+  /** unix seconds */
+  start: number;
+  end: number;
+  seconds: number;
+}
+
+/**
+ * Places a dog stood still: consecutive fixes all within `radiusM` of the first, for at least `minSeconds`.
+ * On a pointing dog that usually means a point (or a dog resting), so these are offered as possible coveys.
+ */
+export function detectStops(points: TrackPoint[], minSeconds = 45, radiusM = 15): Stop[] {
+  const stops: Stop[] = [];
+  let i = 0;
+  while (i < points.length) {
+    let j = i;
+    while (j + 1 < points.length && haversine(points[i], points[j + 1]) <= radiusM) j++;
+    const seconds = points[j][2] - points[i][2];
+    if (j > i && seconds >= minSeconds) {
+      const run = points.slice(i, j + 1);
+      stops.push({
+        lng: run.reduce((s, p) => s + p[0], 0) / run.length,
+        lat: run.reduce((s, p) => s + p[1], 0) / run.length,
+        start: points[i][2],
+        end: points[j][2],
+        seconds,
+      });
+      i = j + 1;
+    } else i++;
+  }
+  return stops;
+}

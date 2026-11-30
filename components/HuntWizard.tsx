@@ -6,7 +6,7 @@ import { errorMessage } from "@/lib/data";
 import { enqueue, insertOp, updateOp, type Op } from "@/lib/outbox";
 import { clearSession, contactsByDog, sessionHours, type FieldSession } from "@/lib/fieldSession";
 import { localDateISO, seasonForDate, todayISO } from "@/lib/seasons";
-import { fetchConditions, huntWeatherFields } from "@/lib/weather";
+import { fetchConditions, fetchPastConditions, huntWeatherFields } from "@/lib/weather";
 import DogChipGrid from "./DogChipGrid";
 import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
@@ -96,7 +96,12 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
     }
     setWeatherState("loading");
     try {
-      const c = await fetchConditions(property.lat, property.lng);
+      // Today: conditions right now. An earlier date (a hunt logged afterward): that morning's weather at 8 AM.
+      const today = todayISO();
+      const c =
+        form.date && form.date < today
+          ? await fetchPastConditions(property.lat, property.lng, form.date, today)
+          : await fetchConditions(property.lat, property.lng);
       setForm((f) => ({ ...f, ...huntWeatherFields(c) }));
       setWeatherState("done");
     } catch {
@@ -233,9 +238,12 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
               <span className="label mb-0">Conditions</span>
               <button type="button" className="btn-ghost min-h-0 py-1 text-xs" onClick={loadWeather}>
                 <Icon name={weatherState === "loading" ? "progress_activity" : "refresh"} className={`text-[16px] ${weatherState === "loading" ? "animate-spin" : ""}`} />
-                {weatherState === "done" ? "Refresh weather" : "Fetch weather"}
+                {weatherState === "done" ? "Refresh weather" : form.date && form.date < todayISO() ? "Fetch that morning's weather" : "Fetch weather"}
               </button>
             </div>
+            {weatherState === "done" && form.date < todayISO() && (
+              <p className="-mt-2 text-xs text-bark">Weather at 8 AM that morning, from the weather service&apos;s records. Adjust it if you remember different.</p>
+            )}
             {weatherState === "error" && (
               <p className="-mt-2 text-xs text-amber-700">
                 {property.lat == null ? "Set the property's GPS center in Manage to auto-fill weather." : "Couldn't fetch weather — enter it manually."}
