@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { seasonForDate, seasonList } from "../lib/seasons.ts";
 import { compass, parseConditions, pressureNote, scentingScore } from "../lib/weather.ts";
-import { harvestLine, pressureLevel } from "../lib/harvest.ts";
+import { gaugeFill, harvestLine, pressureLabel, pressureLevel } from "../lib/harvest.ts";
 import { dogStats, rates, totals } from "../lib/stats.ts";
 import type { DogRow, HuntWithRuns } from "../types/database.ts";
 
@@ -86,4 +86,19 @@ test("totals, rates and dog ranking", () => {
   assert.equal(ds[0].contacts, 6);
   assert.equal(ds[0].hunts, 2);
   assert.equal(ds[1].perHour, 2);
+});
+
+test("harvest gauge: at budget reads 'At budget' with a full bar; over stays full", () => {
+  const at = harvestLine(400, 46, 0.15); // budget 60, harvested 60
+  assert.equal(at.remaining, 0);
+  assert.equal(pressureLabel(at), "At budget");
+  assert.equal(gaugeFill(at), 100);
+  const near = harvestLine(400, 37, 0.15); // harvested 48 of 60
+  assert.equal(pressureLabel(near), "Approaching budget");
+  assert.equal(gaugeFill(near), 80);
+  const over = harvestLine(400, 60, 0.15); // 78 of 60
+  assert.equal(pressureLabel(over), "Over budget");
+  assert.equal(gaugeFill(over), 100);
+  assert.equal(pressureLabel(harvestLine(400, 5, 0.15)), "Light pressure");
+  assert.equal(gaugeFill(harvestLine(0, 0, 0.15)), 0);
 });
