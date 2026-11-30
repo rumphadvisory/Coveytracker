@@ -4,7 +4,7 @@
 // email through the invite-only sign-up hook, then sends a branded invite email through Resend.
 //
 // Secret needed (Supabase → Edge Functions → Secrets): RESEND_API_KEY (a Resend "Sending access" key).
-// SUPABASE_URL and SUPABASE_ANON_KEY are provided by Supabase automatically.
+// SUPABASE_URL is provided by Supabase; the public key comes from the caller's apikey header.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const FROM = "CoveyTracker <support@coveytracker.com>";
@@ -66,7 +66,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   const auth = req.headers.get("Authorization") ?? "";
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+  // The app's own public key arrives in the apikey header (newer projects use publishable keys, not an anon key).
+  const apikey = req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, apikey, { global: { headers: { Authorization: auth } } });
   const { data: isAdmin, error: adminError } = await sb.rpc("is_platform_admin");
   if (adminError || !isAdmin) return json({ error: "Only platform admins can send invites." }, 403);
 

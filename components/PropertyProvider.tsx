@@ -67,6 +67,9 @@ export function clearLocalCache() {
     Object.keys(localStorage)
       .filter((k) => k.startsWith("ct:"))
       .forEach((k) => localStorage.removeItem(k));
+    Object.keys(sessionStorage)
+      .filter((k) => k.startsWith("ct:"))
+      .forEach((k) => sessionStorage.removeItem(k));
   } catch {}
 }
 
