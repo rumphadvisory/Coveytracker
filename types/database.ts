@@ -201,6 +201,17 @@ export type SupportSessionRow = {
   ended_by: string | null;
 };
 
+/** One row (id 1): automatic coaching emails (Command center → Coaching). */
+export type CoachingSettingsRow = {
+  id: number;
+  auto_send: boolean;
+  enabled_by: string | null;
+  digest_to: string | null;
+  last_run_at: string | null;
+  last_run: Record<string, unknown> | null;
+  updated_at: string;
+};
+
 export type HabitatKind = "burn" | "mow" | "disc" | "food_plot" | "timber" | "herbicide" | "predator" | "water" | "other";
 
 export type HabitatWorkRow = {
@@ -313,6 +324,7 @@ export type Database = {
       kennel_members: Table<KennelMemberRow, "kennel_id" | "user_id">;
       property_guest_dogs: Table<PropertyGuestDogRow, "property_id" | "dog_id">;
       habitat_work: Table<HabitatWorkRow, "property_id" | "season" | "kind">;
+      coaching_settings: Table<CoachingSettingsRow, "id">;
       support_sessions: Table<SupportSessionRow, "property_id" | "admin_id" | "expires_at">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
     };

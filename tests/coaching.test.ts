@@ -6,6 +6,7 @@ const now = Date.parse("2026-12-10T15:00:00Z");
 const daysAgo = (d: number) => new Date(now - d * 86_400_000).toISOString();
 const base = (over: Partial<Tester> = {}): Tester => ({
   key: "p:1",
+  role: "owner",
   propertyId: "p1",
   propertyName: "Holly Brook",
   email: "french@x.com",
@@ -76,35 +77,51 @@ test("most urgent first: overdue before due before on-track", () => {
   assert.deepEqual(order, ["late", "due", "ok"]);
 });
 
-test("testers: property owners (not admins) plus invited people without a property", () => {
+test("everyone is listed: owners (admins too), team members, signed-up without a property, invited", () => {
   const testers = buildTesters({
     properties: [
       { id: "p1", name: "Holly Brook", owner_id: "u1", created_at: daysAgo(3), boundary: [{ rings: [] }] },
-      { id: "p2", name: "Admin Farm", owner_id: "admin", created_at: daysAgo(30), boundary: null },
+      { id: "p2", name: "Rumph Family Farms", owner_id: "admin", created_at: daysAgo(30), boundary: [{ rings: [[[0, 0]]] }] },
     ],
-    members: [{ property_id: "p1", user_id: "u1" }, { property_id: "p2", user_id: "admin" }],
-    users: [{ id: "u1", email: "French@x.com" }, { id: "admin", email: "me@x.com" }, { id: "u3", email: "signed@x.com" }],
+    members: [
+      { property_id: "p1", user_id: "u1", role: "owner" },
+      { property_id: "p2", user_id: "admin", role: "owner" },
+      { property_id: "p1", user_id: "dogman", role: "handler" },
+    ],
+    users: [
+      { id: "u1", email: "French@x.com" },
+      { id: "admin", email: "me@x.com" },
+      { id: "dogman", email: "dog@x.com", created_at: daysAgo(2) },
+      { id: "u3", email: "signed@x.com", created_at: daysAgo(2) },
+    ],
     courses: [{ property_id: "p1", boundary: null }],
     dogs: [{ property_id: "p1" }],
     accounts: [{ id: "p1", hunts: 0, marks: 2, scouting: 0, counts: 0, lastActivity: daysAgo(1) }],
+    activity: [{ user_id: "dogman", at: daysAgo(1) }],
     waitlist: [
       { name: "D. French Slaughter", email: "french@x.com", invited_at: daysAgo(4) },
       { name: "Pending Person", email: "pending@x.com", invited_at: daysAgo(2) },
       { name: "Signed Up", email: "signed@x.com", invited_at: daysAgo(2) },
       { name: "Not Invited", email: "later@x.com", invited_at: null },
     ],
-    adminIds: ["admin"],
     sent: [{ at: daysAgo(1), property_id: "p1", detail: { step: "outline", email: "french@x.com" } }],
   });
-  assert.deepEqual(testers.map((t) => t.key), ["p:p1", "w:pending@x.com", "w:signed@x.com"]);
+  assert.deepEqual(testers.map((t) => t.key), ["p:p1", "p:p2", "u:dogman", "u:u3", "w:pending@x.com"]);
   const hb = testers[0];
   assert.equal(hb.firstName, "French"); // initials skipped
   assert.equal(hb.outlined, false); // a named parcel with no rings isn't an outline
   assert.equal(hb.start, daysAgo(4)); // coaching starts at the invite
   assert.equal(hb.activity, 2);
   assert.equal(hb.sent.outline, daysAgo(1));
-  assert.equal(testers[1].signedIn, false);
-  assert.equal(testers[2].signedIn, true);
+  const dogman = testers[2];
+  assert.equal(dogman.role, "member");
+  assert.equal(dogman.activity, 1);
+  assert.equal(dogman.sent.outline, undefined); // the owner's touch isn't the team member's
+  assert.equal(stepDone("outline", dogman), true); // setup is the owner's job
+  assert.equal(testers[3].signedIn, true);
+  assert.equal(testers[3].propertyId, null);
+  assert.match(coachMessage("signin", testers[3]).text, /haven't set up your property/);
+  assert.equal(testers[4].signedIn, false);
 });
 
 test("messages are plain, named and say where to tap", () => {
@@ -113,5 +130,12 @@ test("messages are plain, named and say where to tap", () => {
   assert.match(m.text, /Outline the property/);
   assert.match(m.subject, /Holly Brook/);
   assert.match(coachMessage("signin", base({ firstName: "" })).text, /^Hi there,/);
-  assert.match(coachMessage("signin", base()).text, /french@x\.com/);
+  assert.match(coachMessage("signin", base({ signedIn: false, propertyId: null })).text, /french@x\.com/);
+});
+
+test("the coaching-run edge function carries the current cadence (npm run build:functions)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const lib = readFileSync(new URL("../lib/coaching.ts", import.meta.url), "utf8");
+  const fn = readFileSync(new URL("../supabase/functions/coaching-run/index.ts", import.meta.url), "utf8");
+  assert.ok(fn.includes(lib), "supabase/functions/coaching-run/index.ts is stale: run npm run build:functions");
 });

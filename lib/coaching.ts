@@ -30,6 +30,8 @@ export const QUIET_DAYS = 10;
 
 export interface Tester {
   key: string;
+  /** Owners run setup; team members (managers, handlers) only sign in, use it and get check-ins. */
+  role: "owner" | "member";
   /** Property id once they have one. */
   propertyId: string | null;
   propertyName: string | null;
@@ -70,9 +72,9 @@ export function stepDone(id: CoachStepId, t: Tester): boolean {
     case "signin":
       return t.signedIn && !!t.propertyId;
     case "outline":
-      return t.outlined;
+      return t.role === "member" || t.outlined;
     case "roster":
-      return t.courses > 0 && t.coursesDrawn >= t.courses && t.dogs > 0;
+      return t.role === "member" || (t.courses > 0 && t.coursesDrawn >= t.courses && t.dogs > 0);
     case "first-use":
       return t.activity > 0;
     case "habits":
@@ -130,6 +132,12 @@ export function coachMessage(id: CoachStepId | "quiet", t: Tester): CoachMessage
   const end = "\n\nThanks,";
   switch (id) {
     case "signin":
+      if (t.signedIn)
+        return {
+          text: `${hi} you're signed in to CoveyTracker but haven't set up your property yet. Open the app and it walks you through it: name and location, outline the boundary, then your courses and dogs. About 5 minutes. Happy to help on a quick call.`,
+          subject: "Finish setting up CoveyTracker",
+          body: `${hi}\n\nYou're signed in to CoveyTracker, but your property isn't set up yet. Open the app (coveytracker.com, or the icon on your home screen) and it walks you through it in about 5 minutes:\n\n1. Name the property and set its location.\n2. Outline the boundary: upload a file from onX or Google Earth, walk it, or tap the corners on the map.\n3. Add your courses and dogs.\n\nWould you rather I set it up with you? Reply with a good time for a quick call.${end}`,
+        };
       return {
         text: `${hi} your CoveyTracker beta invite is waiting. On your phone, open coveytracker.com, tap Beta sign-in, enter ${t.email ?? "your email"} and type the 6-digit code we email you. Setup takes about 5 minutes.`,
         subject: "Your CoveyTracker invite is waiting",
@@ -181,46 +189,50 @@ export interface SentRow {
 }
 
 /**
- * Testers from command-center data: every property owner (except platform admins' own properties
- * unless includeAdmins), plus invited people who haven't signed up or haven't created a property yet.
+ * Everyone on the platform: property owners (setup cadence), team members (sign in, use, check-ins),
+ * people with an account but no property, and invited people who haven't signed up yet.
  */
 export function buildTesters(input: {
   properties: { id: string; name: string; owner_id: string; created_at: string; boundary: { rings?: unknown[][] }[] | null }[];
-  members: { property_id: string; user_id: string }[];
-  users: { id: string; email: string }[];
+  members: { property_id: string; user_id: string; role?: string }[];
+  users: { id: string; email: string; created_at?: string }[];
   courses: { property_id: string; boundary: unknown[] | null }[];
   dogs: { property_id: string | null }[];
   accounts: { id: string; hunts: number; marks: number; scouting: number; counts: number; lastActivity: string | null }[];
+  activity?: { user_id?: string | null; at: string }[];
   waitlist: { name: string; email: string; invited_at?: string | null }[];
-  adminIds: string[];
   sent: SentRow[];
-  includeAdmins?: boolean;
 }): Tester[] {
-  const emailOf = new Map(input.users.map((u) => [u.id, u.email.toLowerCase()]));
-  const userByEmail = new Map(input.users.map((u) => [u.email.toLowerCase(), u.id]));
+  const userById = new Map(input.users.map((u) => [u.id, u]));
+  const userByEmail = new Map(input.users.map((u) => [u.email.toLowerCase(), u]));
   const invite = new Map(input.waitlist.map((w) => [w.email.toLowerCase(), w]));
-  const admins = new Set(input.adminIds);
+  const props = new Map(input.properties.map((p) => [p.id, p]));
+  // Touches are matched by email (the person); by property only for rows recorded without one.
   const sentFor = (propertyId: string | null, email: string | null) => {
     const out: Partial<Record<CoachStepId | "quiet", string>> = {};
     for (const r of input.sent) {
       const step = r.detail?.step as CoachStepId | "quiet" | undefined;
       if (!step || !(step === "quiet" || CADENCE.some((c) => c.id === step))) continue;
-      const mine = (propertyId && r.property_id === propertyId) || (email && r.detail?.email?.toLowerCase() === email);
+      const by = r.detail?.email?.toLowerCase();
+      const mine = by ? by === email : !!propertyId && r.property_id === propertyId;
       if (mine && (!out[step] || r.at > out[step]!)) out[step] = r.at;
     }
     return out;
   };
+  const userActivity = (uid: string) => (input.activity ?? []).filter((a) => a.user_id === uid);
   const testers: Tester[] = [];
-  const covered = new Set<string>();
+  const covered = new Set<string>(); // user ids and emails already listed
   for (const p of input.properties) {
-    if (!input.includeAdmins && admins.has(p.owner_id)) continue;
-    const email = emailOf.get(p.owner_id) ?? null;
+    const u = userById.get(p.owner_id);
+    const email = u?.email.toLowerCase() ?? null;
+    covered.add(p.owner_id);
     if (email) covered.add(email);
     const w = email ? invite.get(email) : undefined;
     const cs = input.courses.filter((c) => c.property_id === p.id);
     const a = input.accounts.find((x) => x.id === p.id);
     testers.push({
       key: `p:${p.id}`,
+      role: "owner",
       propertyId: p.id,
       propertyName: p.name,
       email,
@@ -236,21 +248,74 @@ export function buildTesters(input: {
       sent: sentFor(p.id, email),
     });
   }
-  // Invited but no property of their own yet (not signed up, or signed up and stopped before creating it).
-  const hasProperty = new Set(input.members.map((m) => m.user_id));
+  // Team members who don't own a property: their first membership.
+  for (const m of input.members) {
+    if (covered.has(m.user_id)) continue;
+    const u = userById.get(m.user_id);
+    const p = props.get(m.property_id);
+    if (!u || !p) continue;
+    const email = u.email.toLowerCase();
+    covered.add(m.user_id);
+    covered.add(email);
+    const w = invite.get(email);
+    const act = userActivity(m.user_id);
+    testers.push({
+      key: `u:${m.user_id}`,
+      role: "member",
+      propertyId: p.id,
+      propertyName: p.name,
+      email,
+      firstName: firstNameOf(w?.name),
+      start: w?.invited_at ?? u.created_at ?? p.created_at,
+      signedIn: true,
+      outlined: false,
+      courses: 0,
+      coursesDrawn: 0,
+      dogs: 0,
+      activity: act.length,
+      lastActivity: act.reduce<string | null>((x, a) => (!x || a.at > x ? a.at : x), null),
+      sent: sentFor(null, email),
+    });
+  }
+  // Signed up but no property yet.
+  for (const u of input.users) {
+    if (covered.has(u.id)) continue;
+    const email = u.email.toLowerCase();
+    covered.add(u.id);
+    covered.add(email);
+    const w = invite.get(email);
+    testers.push({
+      key: `u:${u.id}`,
+      role: "owner",
+      propertyId: null,
+      propertyName: null,
+      email,
+      firstName: firstNameOf(w?.name),
+      start: w?.invited_at ?? u.created_at ?? new Date(0).toISOString(),
+      signedIn: true,
+      outlined: false,
+      courses: 0,
+      coursesDrawn: 0,
+      dogs: 0,
+      activity: 0,
+      lastActivity: null,
+      sent: sentFor(null, email),
+    });
+  }
+  // Invited, not signed up yet.
   for (const w of input.waitlist) {
     const email = w.email.toLowerCase();
-    if (!w.invited_at || covered.has(email)) continue;
-    const uid = userByEmail.get(email);
-    if (uid && (admins.has(uid) || hasProperty.has(uid))) continue; // admins, or joined someone else's property
+    if (!w.invited_at || covered.has(email) || userByEmail.has(email)) continue;
+    covered.add(email);
     testers.push({
       key: `w:${email}`,
+      role: "owner",
       propertyId: null,
       propertyName: null,
       email,
       firstName: firstNameOf(w.name),
       start: w.invited_at,
-      signedIn: !!uid,
+      signedIn: false,
       outlined: false,
       courses: 0,
       coursesDrawn: 0,
