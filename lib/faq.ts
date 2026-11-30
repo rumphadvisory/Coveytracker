@@ -45,7 +45,7 @@ export const FAQ: FaqSection[] = [
       {
         id: "signin",
         q: "How do I sign in? There's no password.",
-        a: "Enter your email and we send you a sign-in email with a link and a 6-digit code. Use either one. On the home-screen app, type the 6-digit code: the link opens in your browser instead of the app.",
+        a: "Enter your email and we send you a sign-in email with a link and a 6-digit code. Use one or the other: each email works once, and tapping the link uses up the code. On the home-screen app, always type the 6-digit code: links in email open your browser, not the app. If you ask for another email, only the newest one works.",
         href: "/login",
         linkText: "Sign in",
       },
