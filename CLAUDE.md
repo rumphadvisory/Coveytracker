@@ -89,6 +89,7 @@ public/sw.js            # Service worker: network-first pages, cache-first stati
 public/manifest.json    # PWA manifest (start_url /home) + icon-*.png
 types/database.ts       # DB types (hand-maintained; keep as `type`, not `interface`)
 supabase/migrations/    # SQL schema, triggers, RPCs, RLS
+supabase/functions/     # Edge functions (Deno; excluded from tsconfig/eslint): send-invite
 tests/                  # node:test unit tests for lib/ logic
 ```
 
@@ -160,8 +161,13 @@ tests/                  # node:test unit tests for lib/ logic
   error, stuck_upload, auth_failed, setup, offline; insert-only for the app, admins read; throttled 25/session, once
   each), `platform_admins` (added only via SQL editor) with `is_platform_admin()`, admin select policies on all tables,
   `admin_users()` RPC and `admin_access_log`. Never add an API path that grants admin. /admin checks
-  `is_platform_admin()`, logs "open command center" and each "view account"; the More menu shows it to admins only.
-  Replies and beta invites open the admin's email (mailto) until app email is set up; waitlist.invited_at tracks invites.
+  `is_platform_admin()`, logs "open command center" and each "view account"; Manage → Command center tab is admins only.
+  Beta invites: Command center → Waitlist → Invite a tester calls the `send-invite` edge function (supabase/functions,
+  deployed from the Supabase dashboard; secret RESEND_API_KEY; checks is_platform_admin with the caller's JWT, never a
+  service key) → `admin_invite_tester()` (upserts waitlist + invited_at, logs) + branded Resend email. If the function
+  isn't deployed it records the invite and falls back to mailto. Support replies still open the admin's email (mailto).
+- Feedback: components/FeedbackButton in the Nav header on every app page opens ContactForm (topic idea, page attached);
+  rendered through a portal because the header's backdrop blur traps fixed overlays.
 - Kennels: dogs belong to a kennel (`dogs.kennel_id`), not the land. Each property has a home kennel
   (`properties.kennel_id`, auto-created; owners/managers synced as kennel owners/managers). Roster = dogs with
   property_id = this property (home dogs + quick guests with `guest_owner`) + `property_guest_dogs` (brought from

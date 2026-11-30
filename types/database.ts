@@ -316,6 +316,7 @@ export type Database = {
       dog_career: { Args: { p_dog: string }; Returns: DogCareerRow[] };
       move_dog: { Args: { p_dog: string; p_kennel: string }; Returns: undefined };
       split_parcel: { Args: { p_property: string; p_parcel: string; p_name: string; p_courses?: string[] }; Returns: string };
+      admin_invite_tester: { Args: { p_email: string; p_name?: string | null }; Returns: undefined };
       admin_users: { Args: Record<PropertyKey, never>; Returns: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] };
       member_role: { Args: { p_property: string }; Returns: string | null };
     };

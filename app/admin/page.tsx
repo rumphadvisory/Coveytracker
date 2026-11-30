@@ -623,17 +623,94 @@ function WaitlistTab({ rows, onChange }: { rows: WaitlistRow[]; onChange: () => 
   const sb = useMemo(() => createClient(), []);
   const [show, setShow] = useState<"waiting" | "invited" | "all">("waiting");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [form, setForm] = useState({ name: "", email: "", note: "" });
   const shown = rows.filter((r) => (show === "waiting" ? !r.invited_at : show === "invited" ? !!r.invited_at : true));
   const roles: Record<string, string> = { owner: "Owner", manager: "Manager", dog_man: "Dog man", other: "Other" };
 
-  async function markInvited(r: WaitlistRow) {
-    const { error } = await sb.from("waitlist").update({ invited_at: new Date().toISOString() }).eq("id", r.id);
-    if (error) setError(/invited_at/.test(error.message) ? "Run the admin-tools database update to track invites." : errorMessage(error));
-    else onChange();
+  /** Record the invite and send the branded email (send-invite function). If that function isn't set up yet,
+   * record it directly and open the admin's email app with the plain invite instead. */
+  async function invite(email: string, name: string, note = ""): Promise<boolean> {
+    setBusy(email);
+    setError(null);
+    setNotice(null);
+    const { data, error } = await sb.functions.invoke("send-invite", { body: { email, name, note } });
+    setBusy(null);
+    if (!error && (data as { ok?: boolean } | null)?.ok) {
+      setNotice(`Invite sent to ${email}.`);
+      onChange();
+      return true;
+    }
+    // Function missing or not deployed yet: fall back to recording + mailto.
+    let detail = "";
+    try {
+      const ctx = (error as { context?: Response } | null)?.context;
+      if (ctx && typeof ctx.json === "function") detail = ((await ctx.json()) as { error?: string }).error ?? "";
+    } catch {}
+    if (detail && !/not found|failed to send a request/i.test(detail)) {
+      setError(detail);
+      if (/recorded/i.test(detail)) onChange();
+      return false;
+    }
+    const rec = await sb.rpc("admin_invite_tester", { p_email: email, p_name: name || null });
+    if (rec.error) {
+      setError(/admin_invite_tester|schema cache/.test(rec.error.message) ? "Run the beta-invites database update first." : errorMessage(rec.error));
+      return false;
+    }
+    const mail = inviteEmail(name);
+    const body = note ? `${mail.body.replace(/\n\nThe CoveyTracker team$/, "")}\n\n${note}\n\nThe CoveyTracker team` : mail.body;
+    window.location.href = `mailto:${email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(body)}`;
+    setNotice(`Invite recorded for ${email}. Automatic email isn't set up yet, so your email app opened with the invite.`);
+    onChange();
+    return true;
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const email = form.email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setError("Enter a valid email.");
+    if (await invite(email, form.name.trim(), form.note.trim())) setForm({ name: "", email: "", note: "" });
   }
 
   return (
     <div className="space-y-3">
+      <form onSubmit={submit} className="card space-y-2 p-3">
+        <h3 className="font-semibold">Invite a tester</h3>
+        <p className="text-xs text-bark">
+          Lets this email create an account and sends a CoveyTracker invite with sign-in steps. No waiting list needed. To add someone to
+          your own property instead, use Manage → Team.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <input className="input py-2 text-sm" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={120} />
+          <input
+            className="input py-2 text-sm"
+            type="email"
+            required
+            placeholder="Email"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            autoCapitalize="off"
+          />
+        </div>
+        <textarea
+          className="input py-2 text-sm"
+          rows={2}
+          maxLength={1500}
+          placeholder="Personal note (optional), e.g. Thanks for helping us test this season."
+          value={form.note}
+          onChange={(e) => setForm({ ...form, note: e.target.value })}
+        />
+        <button className="btn-primary min-h-0 w-full py-2 text-sm sm:w-auto" disabled={!!busy}>
+          <Icon name="send" className="text-[18px]" /> {busy === form.email.trim().toLowerCase() ? "Sending…" : "Send invite"}
+        </button>
+      </form>
+      {notice && (
+        <p className="flex items-start gap-1 rounded-xl bg-forest-light p-3 text-sm text-forest-dark">
+          <Icon name="check_circle" className="text-[18px]" /> {notice}
+        </p>
+      )}
+      {error && <p className="text-sm text-red-700">{error}</p>}
       <div className="flex flex-wrap gap-1">
         {(
           [
@@ -647,37 +724,26 @@ function WaitlistTab({ rows, onChange }: { rows: WaitlistRow[]; onChange: () => 
           </button>
         ))}
       </div>
-      {error && <p className="text-sm text-red-700">{error}</p>}
       {shown.length === 0 && <p className="text-sm text-bark">Nobody here.</p>}
-      {shown.map((r) => {
-        const mail = inviteEmail(r.name);
-        return (
-          <article key={r.id} className="card space-y-1 p-3 text-sm">
-            <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
-              <span className="text-xs text-bark">{when(r.created_at)}</span>
-            </div>
-            <div className="text-bark">{r.email}</div>
-            <div className="text-xs text-bark">
-              {[r.property_name, r.state, r.acres && `${r.acres} acres`, r.role && roles[r.role]].filter(Boolean).join(" · ")}
-            </div>
-            {r.heard_from && <div className="text-xs text-bark">Heard about us: {r.heard_from}</div>}
-            <div className="flex flex-wrap gap-2 pt-1">
-              {r.invited_at ? (
-                <span className="text-xs text-forest">Invited {when(r.invited_at)}</span>
-              ) : (
-                <a
-                  className="btn-primary min-h-0 px-3 py-1.5 text-xs"
-                  href={`mailto:${r.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`}
-                  onClick={() => markInvited(r)}
-                >
-                  <Icon name="send" className="text-[16px]" /> Invite to beta
-                </a>
-              )}
-            </div>
-          </article>
-        );
-      })}
+      {shown.map((r) => (
+        <article key={r.id} className="card space-y-1 p-3 text-sm">
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-semibold">{r.name}</span>
+            <span className="text-xs text-bark">{when(r.created_at)}</span>
+          </div>
+          <div className="text-bark">{r.email}</div>
+          <div className="text-xs text-bark">
+            {[r.property_name, r.state, r.acres && `${r.acres} acres`, r.role && roles[r.role]].filter(Boolean).join(" · ")}
+          </div>
+          {r.heard_from && <div className="text-xs text-bark">Heard about us: {r.heard_from}</div>}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {r.invited_at && <span className="text-xs text-forest">Invited {when(r.invited_at)}</span>}
+            <button className={`${r.invited_at ? "btn-secondary" : "btn-primary"} min-h-0 px-3 py-1.5 text-xs`} disabled={!!busy} onClick={() => invite(r.email, r.name)}>
+              <Icon name="send" className="text-[16px]" /> {busy === r.email ? "Sending…" : r.invited_at ? "Resend invite" : "Invite to beta"}
+            </button>
+          </div>
+        </article>
+      ))}
     </div>
   );
 }
