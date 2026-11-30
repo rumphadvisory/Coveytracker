@@ -150,22 +150,20 @@ function AdminApp() {
       activity,
       season,
     });
-    const coaching = (includeAdmins: boolean) =>
-      coachAll(
-        buildTesters({
-          properties: data.properties,
-          members: data.members,
-          users: data.users,
-          courses: data.courses,
-          dogs: data.dogs,
-          accounts,
-          waitlist: data.waitlist,
-          adminIds: data.admins.map((a) => a.user_id),
-          sent: data.coachingSent,
-          includeAdmins,
-        }),
-        Date.now(),
-      );
+    const coaching = coachAll(
+      buildTesters({
+        properties: data.properties,
+        members: data.members,
+        users: data.users,
+        courses: data.courses,
+        dogs: data.dogs,
+        accounts,
+        activity,
+        waitlist: data.waitlist,
+        sent: data.coachingSent,
+      }),
+      Date.now(),
+    );
     return {
       activity,
       accounts,
@@ -204,7 +202,7 @@ function AdminApp() {
       <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1" aria-label="Command center sections">
         {TABS.map(([t, icon, label]) => {
           const badge =
-            derived && t === "coaching" ? derived.coaching(false).filter((c) => c.next || c.quiet).length : derived && t === "questions" ? derived.over.openTickets : derived && t === "waitlist" ? derived.over.waitlistNotInvited : derived && t === "trouble" ? derived.over.errors7d : 0;
+            derived && t === "coaching" ? derived.coaching.filter((c) => c.next || c.quiet).length : derived && t === "questions" ? derived.over.openTickets : derived && t === "waitlist" ? derived.over.waitlistNotInvited : derived && t === "trouble" ? derived.over.errors7d : 0;
           return (
             <button
               key={t}
@@ -334,13 +332,12 @@ const STEP_STYLE: Record<Coaching["steps"][number]["status"], [string, string]> 
 };
 
 /** Beta coaching cadence: who needs a touch now, and the message to send. */
-function CoachingTab({ coaching, open, onChange }: { coaching: (includeAdmins: boolean) => Coaching[]; open: (id: string) => void; onChange: () => void }) {
+function CoachingTab({ coaching, open, onChange }: { coaching: Coaching[]; open: (id: string) => void; onChange: () => void }) {
   const sb = useMemo(() => createClient(), []);
   const [all, setAll] = useState(false);
-  const [mine, setMine] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const rows = coaching(mine);
+  const rows = coaching;
   const needs = rows.filter((c) => c.next || c.quiet);
   const shown = all ? rows : needs;
 
@@ -376,9 +373,6 @@ function CoachingTab({ coaching, open, onChange }: { coaching: (includeAdmins: b
           <button className={`chip ${all ? "chip-on" : ""}`} onClick={() => setAll(true)}>
             All testers ({rows.length})
           </button>
-          <label className="ml-auto flex items-center gap-1.5 text-xs text-bark">
-            <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Include admins&apos; own properties
-          </label>
         </div>
       </div>
       {shown.length === 0 && <p className="text-sm text-bark">{all ? "No testers yet. Invite one from the Waitlist tab." : "Everyone is on track. Nothing to send right now."}</p>}
@@ -394,6 +388,7 @@ function CoachingTab({ coaching, open, onChange }: { coaching: (includeAdmins: b
                   <div className="truncate font-semibold">
                     {t.firstName || t.email || "Tester"}
                     {t.propertyName ? <span className="font-normal text-bark"> · {t.propertyName}</span> : null}
+                    {t.role === "member" && <span className="pill ml-1 align-middle text-[11px]">team</span>}
                   </div>
                   <div className="truncate text-xs text-bark">
                     {t.email ?? "no email"} · day {c.day}

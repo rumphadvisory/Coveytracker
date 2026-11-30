@@ -203,7 +203,7 @@ tests/                  # node:test unit tests for lib/ logic
   `public.support_sessions`; `member_role()` returns 'manager' for an admin with an active session (never owner; admin is
   not added to the team or kennel). Owners/managers see SupportAccessNotice on Home and Manage → Team and can `end_support()`.
   Telemetry is muted while in support mode.
-- Coaching (Command center → Coaching): every property owner (not platform admins' own) + invited people without a property
+- Coaching (Command center → Coaching): everyone: property owners (admins too), team members (role member: sign in, use, check-ins), signed up without a property, invited not signed up
   (lib/coaching.ts buildTesters). Steps tick off from data (sign in, outline, courses+dogs drawn, first activity); check-ins
   (day 14, 30) are done when sent. "Mark sent" inserts admin_access_log action "coaching sent" {step, email}; a step is due
   again 4 days after a touch, overdue 3 days late; later steps wait for sign-in; quiet = no activity 10+ days.
