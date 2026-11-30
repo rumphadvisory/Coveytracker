@@ -1,7 +1,7 @@
 "use client";
 
 import { reportEvent } from "./telemetry-client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -26,9 +26,16 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
-  const [showCode, setShowCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError ? "That sign-in link expired or was already used." : null);
+
+  // Opened from the home screen (installed app)? Email links always open the browser, never the app,
+  // and tapping the link uses up the code, so in the app the code is the only way in.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => {
+    const nav = window.navigator as Navigator & { standalone?: boolean };
+    setInApp(window.matchMedia?.("(display-mode: standalone)").matches || nav.standalone === true);
+  }, []);
 
   const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
 
@@ -48,7 +55,6 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
     }
     else {
       setSent(true);
-      setShowCode(false);
       setCode("");
     }
   }
@@ -75,47 +81,41 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
           <div>
             <h2 className="h-section">Check your email</h2>
             <p className="text-sm text-bark">
-              We sent a sign-in link to <strong>{email}</strong>. Open the email on this phone and tap the link.
+              We sent a 6-digit code to <strong>{email}</strong>. Open your email, then type the code here.
             </p>
           </div>
         </div>
-        <p className="rounded-xl bg-sand p-3 text-xs text-bark">
-          Didn&apos;t get it? Check your spam folder. If the link opens in a different browser and doesn&apos;t sign
-          you in, copy this page&apos;s address into that browser and start again there.
-        </p>
-
-        {showCode ? (
-          <>
-            <div>
-              <label className="label" htmlFor="code">
-                Code from the email
-              </label>
-              <input
-                id="code"
-                className="input tracking-[0.3em]"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                autoFocus
-                maxLength={10}
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                placeholder="123456"
-              />
-            </div>
-            {error && <p className="text-sm text-red-700">{error}</p>}
-            <button className="btn-primary w-full" disabled={busy || code.length < 6}>
-              {busy ? "Checking…" : "Sign in with code"}
-            </button>
-          </>
+        {inApp ? (
+          <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <strong>Use the code, not the button.</strong> The button in the email opens Safari instead of this app,
+            and tapping it uses up the code.
+          </p>
         ) : (
-          <>
-            {error && <p className="text-sm text-red-700">{error}</p>}
-            <button type="button" className="btn-secondary w-full" onClick={() => setShowCode(true)}>
-              <span className="material-symbols-outlined text-[20px]">pin</span>
-              Have a code from the email? Enter it
-            </button>
-          </>
+          <p className="rounded-xl bg-sand p-3 text-xs text-bark">
+            Or tap <strong>Sign in</strong> in the email on this device. Use one or the other: each email works once.
+            Didn&apos;t get it? Check spam, and use only the newest email.
+          </p>
         )}
+        <div>
+          <label className="label" htmlFor="code">
+            6-digit code
+          </label>
+          <input
+            id="code"
+            className="input text-center text-2xl tracking-[0.4em]"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={10}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            placeholder="123456"
+          />
+        </div>
+        {error && <p className="text-sm text-red-700">{error}</p>}
+        <button className="btn-primary w-full" disabled={busy || code.length < 6}>
+          {busy ? "Checking…" : "Sign in"}
+        </button>
         <button type="button" className="btn-ghost w-full" onClick={() => (setSent(false), setError(null))}>
           Use a different email
         </button>
@@ -126,7 +126,7 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
   return (
     <form onSubmit={sendLink} className="space-y-3">
       <h2 className="h-section">Sign in</h2>
-      <p className="text-sm text-bark">No password needed. We&apos;ll email you a link that signs you in.</p>
+      <p className="text-sm text-bark">No password needed. We&apos;ll email you a 6-digit code{inApp ? "" : " and a sign-in button"}.</p>
       <div>
         <label className="label" htmlFor="email">
           Email
