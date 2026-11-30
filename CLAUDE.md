@@ -15,7 +15,7 @@ app/
   layout.tsx            # Root layout, fonts (Libre Baskerville / DM Sans), Material Symbols
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
-  admin/page.tsx        # Command center (platform admins only): overview, accounts (+detail), users, trouble, questions, waitlist, admins
+  admin/page.tsx        # Command center (platform admins only): overview, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
   help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
   demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 11 steps, Home briefing to season decisions
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
@@ -76,6 +76,7 @@ lib/
   parcels.ts            # Farm → parcels → courses: farmParcels (by parcel_id or outline), parcelAt, parcel ids, statuses
   kennels.ts            # careerSummary over dog_career() rows
   admin.ts              # Command center roll-ups: account summaries, users, drop-offs, grouped trouble, overview, invite email
+  coaching.ts           # Beta coaching cadence (day 0/1/3/7/14/30): testers, step status, next touch, ready messages
   faq.ts                # Help Center Q&A (plain text) + searchFaq
   telemetry.ts          # Trouble-signal throttle + device summary (components/telemetry-client.ts sends them)
   install.ts            # Add-to-home-screen: platform from user agent (iOS/Android/in-app browser), dismiss window
@@ -202,6 +203,10 @@ tests/                  # node:test unit tests for lib/ logic
   `public.support_sessions`; `member_role()` returns 'manager' for an admin with an active session (never owner; admin is
   not added to the team or kennel). Owners/managers see SupportAccessNotice on Home and Manage → Team and can `end_support()`.
   Telemetry is muted while in support mode.
+- Coaching (Command center → Coaching): every property owner (not platform admins' own) + invited people without a property
+  (lib/coaching.ts buildTesters). Steps tick off from data (sign in, outline, courses+dogs drawn, first activity); check-ins
+  (day 14, 30) are done when sent. "Mark sent" inserts admin_access_log action "coaching sent" {step, email}; a step is due
+  again 4 days after a touch, overdue 3 days late; later steps wait for sign-in; quiet = no activity 10+ days.
 - Feedback: components/FeedbackButton in the Nav header on every app page opens ContactForm (topic idea, page attached);
   rendered through a portal because the header's backdrop blur traps fixed overlays.
 - Kennels: dogs belong to a kennel (`dogs.kennel_id`), not the land. Each property has a home kennel

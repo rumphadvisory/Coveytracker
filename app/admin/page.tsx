@@ -21,13 +21,15 @@ import {
 import { formatAcres } from "@/lib/areas";
 import { errorMessage } from "@/lib/data";
 import { createClient } from "@/lib/supabase/client";
+import { CADENCE, buildTesters, coachAll, coachMessage, type Coaching, type SentRow } from "@/lib/coaching";
 import { activeSession, supportNoticeEmail, timeLeft, untilLabel, writeSupport, type SupportSessionRow } from "@/lib/support";
 import { currentSeason } from "@/lib/seasons";
 import type { ClientEventRow, PlatformAdminRow, SupportTicketRow, WaitlistRow } from "@/types/database";
 
-type Tab = "overview" | "accounts" | "users" | "trouble" | "questions" | "waitlist" | "admins";
+type Tab = "overview" | "coaching" | "accounts" | "users" | "trouble" | "questions" | "waitlist" | "admins";
 const TABS: [Tab, string, string][] = [
   ["overview", "dashboard", "Overview"],
+  ["coaching", "school", "Coaching"],
   ["accounts", "home_work", "Accounts"],
   ["users", "group", "Users"],
   ["trouble", "report", "Trouble"],
@@ -50,6 +52,7 @@ interface Data {
   tickets: SupportTicketRow[];
   waitlist: WaitlistRow[];
   admins: PlatformAdminRow[];
+  coachingSent: SentRow[];
 }
 
 const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -85,7 +88,7 @@ function AdminApp() {
         return (r.data ?? []) as T;
       });
     try {
-      const [properties, members, invites, users, courses, dogs, hunts, marks, counts, events, tickets, waitlist, admins] = await Promise.all([
+      const [properties, members, invites, users, courses, dogs, hunts, marks, counts, events, tickets, waitlist, admins, coachingSent] = await Promise.all([
         q<AdminProperty[]>(sb.from("properties").select("id,name,lat,lng,boundary,hunting_season,owner_id,created_at").limit(5000)),
         q<AdminMember[]>(sb.from("property_members").select("property_id,user_id,role").limit(20000)),
         q<Data["invites"]>(sb.from("property_invites").select("property_id,email,role").limit(5000)),
@@ -99,8 +102,9 @@ function AdminApp() {
         q<SupportTicketRow[]>(sb.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(2000)),
         q<WaitlistRow[]>(sb.from("waitlist").select("*").order("created_at", { ascending: false }).limit(5000)),
         q<PlatformAdminRow[]>(sb.from("platform_admins").select("*")),
+        q<SentRow[]>(sb.from("admin_access_log").select("at,property_id,detail").eq("action", "coaching sent").order("at", { ascending: false }).limit(5000)),
       ]);
-      setData({ properties, members, invites, users, courses, dogs, hunts, marks, counts, events, tickets, waitlist, admins });
+      setData({ properties, members, invites, users, courses, dogs, hunts, marks, counts, events, tickets, waitlist, admins, coachingSent });
       setLoadedAt(new Date());
     } catch (e) {
       setError(errorMessage(e));
@@ -146,9 +150,26 @@ function AdminApp() {
       activity,
       season,
     });
+    const coaching = (includeAdmins: boolean) =>
+      coachAll(
+        buildTesters({
+          properties: data.properties,
+          members: data.members,
+          users: data.users,
+          courses: data.courses,
+          dogs: data.dogs,
+          accounts,
+          waitlist: data.waitlist,
+          adminIds: data.admins.map((a) => a.user_id),
+          sent: data.coachingSent,
+          includeAdmins,
+        }),
+        Date.now(),
+      );
     return {
       activity,
       accounts,
+      coaching,
       users: userSummaries(data.users, data.members, data.properties, activity),
       drops: dropoffs(data.users, data.members, accounts),
       groups: groupEvents(data.events),
@@ -183,7 +204,7 @@ function AdminApp() {
       <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1" aria-label="Command center sections">
         {TABS.map(([t, icon, label]) => {
           const badge =
-            derived && t === "questions" ? derived.over.openTickets : derived && t === "waitlist" ? derived.over.waitlistNotInvited : derived && t === "trouble" ? derived.over.errors7d : 0;
+            derived && t === "coaching" ? derived.coaching(false).filter((c) => c.next || c.quiet).length : derived && t === "questions" ? derived.over.openTickets : derived && t === "waitlist" ? derived.over.waitlistNotInvited : derived && t === "trouble" ? derived.over.errors7d : 0;
           return (
             <button
               key={t}
@@ -204,6 +225,8 @@ function AdminApp() {
         <AccountDetail data={data} id={accountId} back={() => go("accounts")} summary={derived.accounts.find((a) => a.id === accountId)} />
       ) : tab === "overview" ? (
         <OverviewTab o={derived.over} drops={derived.drops} groups={derived.groups} tickets={data.tickets} go={go} />
+      ) : tab === "coaching" ? (
+        <CoachingTab coaching={derived.coaching} open={(id) => go("accounts", `&account=${id}`)} onChange={load} />
       ) : tab === "accounts" ? (
         <AccountsTab accounts={derived.accounts} open={(id) => go("accounts", `&account=${id}`)} />
       ) : tab === "users" ? (
@@ -298,6 +321,133 @@ function OverviewTab({ o, drops, groups, tickets, go }: { o: ReturnType<typeof o
           ))}
         </section>
       )}
+    </div>
+  );
+}
+
+const STEP_STYLE: Record<Coaching["steps"][number]["status"], [string, string]> = {
+  done: ["check_circle", "text-forest"],
+  sent: ["forward_to_inbox", "text-sky-700"],
+  overdue: ["error", "text-red-700"],
+  due: ["radio_button_checked", "text-covey"],
+  upcoming: ["radio_button_unchecked", "text-line"],
+};
+
+/** Beta coaching cadence: who needs a touch now, and the message to send. */
+function CoachingTab({ coaching, open, onChange }: { coaching: (includeAdmins: boolean) => Coaching[]; open: (id: string) => void; onChange: () => void }) {
+  const sb = useMemo(() => createClient(), []);
+  const [all, setAll] = useState(false);
+  const [mine, setMine] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const rows = coaching(mine);
+  const needs = rows.filter((c) => c.next || c.quiet);
+  const shown = all ? rows : needs;
+
+  async function markSent(c: Coaching, step: string) {
+    setBusy(c.tester.key);
+    await sb
+      .from("admin_access_log")
+      .insert({ action: "coaching sent", property_id: c.tester.propertyId, detail: { step, email: c.tester.email } })
+      .then(() => {}, () => {});
+    setBusy(null);
+    onChange();
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="card space-y-2 text-sm">
+        <p className="text-bark">
+          Each tester moves through six touches from the day they&apos;re invited: sign in (day 0), outline (1), courses and dogs (3), first use (7),
+          check in (14) and season report (30). Steps tick off from their data; send the ready message, then tap Mark sent. A step comes due again
+          4 days after a touch if it still isn&apos;t done.
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {CADENCE.map((s) => (
+            <span key={s.id} className="pill">
+              Day {s.day} · {s.title}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button className={`chip ${!all ? "chip-on" : ""}`} onClick={() => setAll(false)}>
+            Needs a touch ({needs.length})
+          </button>
+          <button className={`chip ${all ? "chip-on" : ""}`} onClick={() => setAll(true)}>
+            All testers ({rows.length})
+          </button>
+          <label className="ml-auto flex items-center gap-1.5 text-xs text-bark">
+            <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Include admins&apos; own properties
+          </label>
+        </div>
+      </div>
+      {shown.length === 0 && <p className="text-sm text-bark">{all ? "No testers yet. Invite one from the Waitlist tab." : "Everyone is on track. Nothing to send right now."}</p>}
+      <ul className="space-y-2">
+        {shown.map((c) => {
+          const t = c.tester;
+          const action = c.next ? c.next.step.id : c.quiet ? "quiet" : null;
+          const msg = action ? coachMessage(action, t) : null;
+          return (
+            <li key={t.key} className="card space-y-2 p-3 text-sm">
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">
+                    {t.firstName || t.email || "Tester"}
+                    {t.propertyName ? <span className="font-normal text-bark"> · {t.propertyName}</span> : null}
+                  </div>
+                  <div className="truncate text-xs text-bark">
+                    {t.email ?? "no email"} · day {c.day}
+                    {!t.signedIn ? " · hasn't signed in" : !t.propertyId ? " · no property yet" : ""}
+                    {t.lastActivity ? ` · active ${when(t.lastActivity)}` : ""}
+                  </div>
+                </div>
+                {t.propertyId && (
+                  <button className="btn-ghost min-h-0 px-2 py-1 text-xs" onClick={() => open(t.propertyId!)}>
+                    Account <Icon name="chevron_right" className="text-[16px]" />
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                {c.steps.map(({ step, status, sentAt }) => (
+                  <span key={step.id} className="flex items-center gap-0.5" title={`${step.goal}${sentAt ? ` · sent ${when(sentAt)}` : ""}`}>
+                    <Icon name={STEP_STYLE[status][0]} className={`text-[16px] ${STEP_STYLE[status][1]}`} />
+                    <span className={status === "upcoming" ? "text-bark" : ""}>{step.title}</span>
+                  </span>
+                ))}
+              </div>
+              {msg && action && (
+                <div className={`space-y-2 rounded-xl p-3 ${c.next?.status === "overdue" ? "bg-red-50" : c.next ? "bg-covey/10" : "bg-sand"}`}>
+                  <p className="font-semibold">
+                    {c.next
+                      ? `${c.next.followUp ? "Follow up" : "Send"}: ${c.next.step.title}${c.next.status === "overdue" ? " (overdue)" : ""}`
+                      : `Quiet for ${c.day >= 10 ? "10+" : c.day} days: send a personal note`}
+                  </p>
+                  <details>
+                    <summary className="cursor-pointer text-xs text-bark">Message</summary>
+                    <p className="mt-1 whitespace-pre-wrap rounded-lg bg-white p-2 text-xs">{msg.text}</p>
+                  </details>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      className="btn-secondary min-h-0 px-3 py-1.5 text-xs"
+                      onClick={() => navigator.clipboard?.writeText(msg.text).then(() => (setCopied(t.key), setTimeout(() => setCopied(null), 2000)), () => {})}
+                    >
+                      <Icon name="content_copy" className="text-[16px]" /> {copied === t.key ? "Copied" : "Copy text"}
+                    </button>
+                    {t.email && (
+                      <a className="btn-secondary min-h-0 px-3 py-1.5 text-xs" href={`mailto:${t.email}?subject=${encodeURIComponent(msg.subject)}&body=${encodeURIComponent(msg.body)}`}>
+                        <Icon name="mail" className="text-[16px]" /> Email
+                      </a>
+                    )}
+                    <button className="btn-primary min-h-0 px-3 py-1.5 text-xs" disabled={busy === t.key} onClick={() => markSent(c, action)}>
+                      <Icon name="done" className="text-[16px]" /> {busy === t.key ? "Saving…" : "Mark sent"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
