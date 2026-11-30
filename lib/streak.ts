@@ -109,11 +109,10 @@ export function weeklyStreak(dates: (string | null | undefined)[], today: string
   };
 }
 
-/** What the card says under the number. */
+/** The line under the count: gentle, about steady records rather than a game. */
 export function streakMessage(s: Streak): string {
   if (s.current === 0 && !s.thisWeekDone)
-    return "Log anything this week (a hunt, a covey, a scout note, a count or a habitat job) to start a streak.";
-  if (s.thisWeekDone)
-    return s.next ? `Logged this week. ${s.next - s.current} more week${s.next - s.current === 1 ? "" : "s"} to ${s.next}.` : "Logged this week. Keep it going.";
-  return `Log anything this week to make it ${s.current + 1}.${s.restsLeft ? "" : " No rest weeks left this season."}`;
+    return "Log anything this week (a covey, a scout note, a count, a habitat job or a hunt) to start a week-by-week record of your ground.";
+  if (s.thisWeekDone) return "Logged this week. Steady records make your population trend clearer.";
+  return "Nothing logged yet this week. Anything counts: a covey, a scout note, a count or a habitat job.";
 }

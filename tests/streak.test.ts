@@ -35,7 +35,7 @@ test("an empty week so far doesn't break the streak, but puts it at risk", () =>
   assert.equal(s.thisWeekDone, false);
   assert.equal(s.atRisk, true);
   assert.equal(s.recent.at(-1)?.status, "open");
-  assert.match(streakMessage(s), /make it 5/);
+  assert.match(streakMessage(s), /Nothing logged yet this week/);
 });
 
 test("rest weeks cover up to two missed weeks a season, then the streak resets", () => {
@@ -61,7 +61,7 @@ test("nothing logged: no streak, an invitation to start", () => {
   const s = weeklyStreak([], today);
   assert.equal(s.current, 0);
   assert.equal(s.recent.length, 8);
-  assert.match(streakMessage(s), /start a streak/);
+  assert.match(streakMessage(s), /start a week-by-week record/);
 });
 
 test("future-dated entries are ignored", () => {

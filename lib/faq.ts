@@ -246,10 +246,10 @@ export const FAQ: FaqSection[] = [
       },
       {
         id: "streak",
-        q: "What is the weekly streak on Home?",
+        q: "What does \"weeks of steady records\" on the Covey map mean?",
         a: "It counts the weeks in a row that something was logged on your property: a hunt, a covey, a dog contact, a scout note, a covey count or a finished habitat job. Weeks run Monday to Sunday, so a weekend hunt counts for its week, and everyone on the team adds to it. Each season (August to July) you get two rest weeks that cover a missed week automatically, so a rained-out week doesn't end it. Steady records are what make the population trend, harvest budget and reports trustworthy.",
-        href: "/home",
-        linkText: "Open Home",
+        href: "/map",
+        linkText: "Open the Covey map",
       },
       {
         id: "support-access",

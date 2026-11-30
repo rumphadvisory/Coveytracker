@@ -3,92 +3,80 @@
 import { useEffect, useMemo, useState } from "react";
 import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
-import { MILESTONES, streakMessage, weekStart, weeklyStreak, type WeekStatus } from "@/lib/streak";
+import { streakMessage, weekStart, weeklyStreak, type WeekStatus } from "@/lib/streak";
 import { todayISO } from "@/lib/seasons";
 
 const DOT: Record<WeekStatus, string> = {
-  done: "bg-covey border-covey",
-  rest: "bg-sky-200 border-sky-400",
-  missed: "bg-transparent border-line",
-  open: "bg-transparent border-covey border-dashed",
+  done: "bg-forest",
+  rest: "bg-forest/35",
+  missed: "bg-line",
+  open: "bg-transparent ring-1 ring-inset ring-forest/50",
 };
 const LABEL: Record<WeekStatus, string> = { done: "Logged", rest: "Rest week", missed: "Nothing logged", open: "This week" };
 
-const CHEERS: Record<number, string> = {
-  4: "A month without missing a week. The habit is forming.",
-  8: "Two months straight. Your records are getting genuinely useful.",
-  12: "Twelve weeks: most of a season recorded week by week.",
+const NOTES: Record<number, string> = {
+  4: "A month without a gap. Your covey picture is getting clearer.",
+  8: "Two months in a row. Trends on your ground are starting to show.",
+  12: "Most of a season recorded week by week.",
   26: "Half a year without a gap.",
-  52: "A full year, every week. That's how you see real population trends.",
+  52: "A full year, every week. That's how real population trends show up.",
 };
 
 /**
- * The property's weekly streak on Home: weeks in a row with anything logged. Everyone's entries
- * count, because the records belong to the land. Celebrates 4, 8, 12, 26 and 52 weeks once each.
+ * A quiet line at the top of the Conserve section: weeks in a row with anything logged on the
+ * property (everyone's entries count). Framed around better records for the birds, not a game.
  */
 export default function StreakCard({ dates }: { dates: (string | null | undefined)[] }) {
   const { property } = useProperty();
   const today = todayISO();
   const s = useMemo(() => weeklyStreak(dates, today), [dates, today]);
-  const cheerKey = s.reached ? `coveytracker:streak-cheer:${property.id}:${s.reached}:${weekStart(today)}` : null;
-  const [cheer, setCheer] = useState(false);
+  const noteKey = s.reached ? `coveytracker:streak-cheer:${property.id}:${s.reached}:${weekStart(today)}` : null;
+  const [note, setNote] = useState(false);
   useEffect(() => {
-    if (!cheerKey) return setCheer(false);
+    if (!noteKey) return setNote(false);
     try {
-      setCheer(localStorage.getItem(cheerKey) !== "1");
+      setNote(localStorage.getItem(noteKey) !== "1");
     } catch {
-      setCheer(true);
+      setNote(true);
     }
-  }, [cheerKey]);
+  }, [noteKey]);
   const dismiss = () => {
-    setCheer(false);
+    setNote(false);
     try {
-      if (cheerKey) localStorage.setItem(cheerKey, "1");
+      if (noteKey) localStorage.setItem(noteKey, "1");
     } catch {}
   };
 
   return (
-    <section className={`card space-y-2 ${cheer ? "border-2 border-covey" : ""} ${s.atRisk ? "border-amber-300 bg-amber-50/60" : ""}`} aria-label="Weekly streak">
-      <div className="flex items-center gap-3">
-        <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${s.current ? "bg-covey/15 text-covey" : "bg-sand text-bark"}`}>
-          <Icon name="local_fire_department" className={`text-[30px] ${cheer ? "animate-bounce motion-reduce:animate-none" : ""}`} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="font-display text-xl leading-tight">
-            {s.current ? `${s.current}-week streak` : "Start a streak"}
-            {s.best > s.current && <span className="ml-2 align-middle text-xs font-normal text-bark">best {s.best}</span>}
-          </div>
-          <p className="text-sm text-bark">{streakMessage(s)}</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-1.5" role="list" aria-label="Last 8 weeks">
-        {s.recent.map((w) => (
-          <span
-            key={w.start}
-            role="listitem"
-            title={`Week of ${w.start}: ${LABEL[w.status]}`}
-            aria-label={`Week of ${w.start}: ${LABEL[w.status]}`}
-            className={`h-3 flex-1 rounded-full border-2 ${DOT[w.status]}`}
-          />
-        ))}
-      </div>
-      <div className="flex flex-wrap justify-between gap-x-3 text-xs text-bark">
-        <span>Last 8 weeks{s.recent.some((w) => w.status === "rest") ? " · blue = rest week" : ""}</span>
-        <span>
-          {s.restsLeft} rest week{s.restsLeft === 1 ? "" : "s"} left this season
+    <section className="rounded-xl border border-line bg-white/60 px-3 py-2 text-sm" aria-label="Weeks of steady records">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Icon name="eco" className="text-[18px] text-forest" />
+        <span className="font-semibold text-ink">
+          {s.current ? `${s.current} week${s.current === 1 ? "" : "s"} of steady records` : "Weekly records"}
+        </span>
+        <span className="flex items-center gap-1" role="list" aria-label="Last 8 weeks">
+          {s.recent.map((w) => (
+            <span
+              key={w.start}
+              role="listitem"
+              title={`Week of ${w.start}: ${LABEL[w.status]}`}
+              aria-label={`Week of ${w.start}: ${LABEL[w.status]}`}
+              className={`h-2 w-2 rounded-full ${DOT[w.status]}`}
+            />
+          ))}
         </span>
       </div>
-      {cheer && s.reached && (
-        <div className="flex items-start gap-2 rounded-xl bg-covey/10 p-3 text-sm" role="status">
-          <Icon name="celebration" className="text-covey" />
-          <p className="flex-1">
-            <strong>{s.reached} weeks in a row!</strong> {CHEERS[s.reached]}
-            {s.reached !== MILESTONES[MILESTONES.length - 1] && s.next ? ` Next up: ${s.next}.` : ""}
-          </p>
-          <button type="button" className="text-xs font-semibold text-bark underline" onClick={dismiss}>
-            Nice
+      <p className="mt-0.5 text-xs text-bark">
+        {streakMessage(s)}
+        {s.current > 0 && ` ${s.restsLeft} rest week${s.restsLeft === 1 ? "" : "s"} left this season.`}
+      </p>
+      {note && s.reached && (
+        <p className="mt-1 flex items-start gap-1.5 text-xs text-forest-dark" role="status">
+          <span className="flex-1">{NOTES[s.reached]}</span>
+          <button type="button" className="font-semibold text-bark" onClick={dismiss} aria-label="Dismiss">
+            <Icon name="close" className="text-[14px]" />
           </button>
-        </div>
+        </p>
       )}
     </section>
   );

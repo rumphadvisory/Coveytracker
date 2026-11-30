@@ -6,6 +6,7 @@ import Icon from "@/components/Icon";
 import OfflineMaps from "@/components/OfflineMaps";
 import { useProperty } from "@/components/PropertyProvider";
 import { CourseSelect, ErrorNote, OfflineNote, PageHeader } from "@/components/ui";
+import StreakCard from "@/components/StreakCard";
 import { useCounts, useHabitat, useMarks } from "@/components/useCounts";
 import { useCachedQuery } from "@/components/useCachedQuery";
 import { useHunts } from "@/components/useHunts";
@@ -76,6 +77,16 @@ export default function MapPage() {
   const { counts } = useCounts(ALL);
   const { work } = useHabitat();
   const { hunts } = useHunts(ALL);
+  // Anything logged on the property counts toward the weekly record (shown under the map).
+  const recordDates = useMemo(
+    () => [
+      ...(hunts ?? []).map((h) => h.date),
+      ...(loaded ?? []).map((m) => m.timestamp),
+      ...(counts ?? []).map((c) => c.date),
+      ...(work ?? []).filter((w) => w.status === "done").map((w) => w.date),
+    ],
+    [hunts, loaded, counts, work],
+  );
   const tracksQ = useCachedQuery<DogTrackRow[]>(layers.routes ? `routes:${property.id}` : null, async () => {
     const { data, error } = await sb.from("dog_tracks").select("*").eq("property_id", property.id).order("created_at");
     if (error) throw error;
@@ -252,6 +263,11 @@ export default function MapPage() {
         home={property.lat != null && property.lng != null ? { lat: property.lat, lng: property.lng } : null}
         fitKey={`${property.id}|${course}`}
       />
+      {(loaded || hunts) && (
+        <div className="mt-3">
+          <StreakCard dates={recordDates} />
+        </div>
+      )}
       <OfflineMaps />
     </>
   );
