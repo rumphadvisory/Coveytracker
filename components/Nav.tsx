@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
+import FeedbackButton from "./FeedbackButton";
 import { useProperty } from "./PropertyProvider";
 import { SECTIONS, activeHref, sectionFor, sectionItems } from "@/lib/nav";
 
@@ -44,6 +45,7 @@ export default function Nav() {
             <span className="hidden font-display text-lg sm:inline">CoveyTracker</span>
           </Link>
           <div className="ml-auto flex min-w-0 items-center gap-1">
+            <FeedbackButton />
             {memberships.length > 1 ? (
               <>
               <select
