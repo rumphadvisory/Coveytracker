@@ -1,4 +1,4 @@
-import type { HarvestLine, Pressure } from "@/lib/harvest";
+import { gaugeFill, pressureLabel, type HarvestLine, type Pressure } from "@/lib/harvest";
 
 const COLORS: Record<Pressure, string> = {
   green: "#3d6e38",
@@ -7,24 +7,23 @@ const COLORS: Record<Pressure, string> = {
   none: "#c9c0ae",
 };
 
-const LABELS: Record<Pressure, string> = {
-  green: "Light pressure",
-  yellow: "Approaching budget",
-  red: "Over budget",
-  none: "No survey data",
-};
-
+/** Harvest pressure bar: a full bar is the whole budget; the label and % say where the course stands. */
 export default function HarvestGauge({ line }: { line: HarvestLine }) {
-  const pct = line.used == null ? (line.harvested > 0 ? 100 : 0) : Math.min(line.used, 1.25) * 80; // 100% budget at 80% width
   return (
     <div>
-      <div className="relative h-3 overflow-hidden rounded-full bg-sand-dark">
-        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: COLORS[line.pressure] }} />
-        <div className="absolute inset-y-0 left-[80%] w-0.5 bg-ink/40" title="Budget" />
+      <div
+        className="h-3 overflow-hidden rounded-full bg-sand-dark"
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={line.used == null ? undefined : Math.round(line.used * 100)}
+        aria-label="Share of harvest budget used"
+      >
+        <div className="h-full rounded-full transition-all" style={{ width: `${gaugeFill(line)}%`, background: COLORS[line.pressure] }} />
       </div>
       <div className="mt-1 flex justify-between text-xs">
         <span style={{ color: COLORS[line.pressure] }} className="font-semibold">
-          {LABELS[line.pressure]}
+          {pressureLabel(line)}
         </span>
         <span className="text-bark">{line.used == null ? "—" : `${Math.round(line.used * 100)}% of budget`}</span>
       </div>

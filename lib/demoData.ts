@@ -106,10 +106,13 @@ export function buildDemo(): DemoData {
   const weather = ["Clear", "Partly Cloudy", "Overcast", "Mainly Clear", "Foggy"];
   const ground = ["Damp", "Dry", "Frost", "Damp", "Wet"];
 
-  const makeSeason = (s: string, year: number, n: number, quality: number, juvShare: number) => {
+  // "Today" for the tour: January 23, mid-season (day 71 of a Nov 14 – Feb 28 season, 36 days left).
+  // This season's hunts all fall before it, so the report, harvest budget and Home agree.
+  const today = `${startYear + 1}-01-23`;
+  const makeSeason = (s: string, year: number, n: number, quality: number, juvShare: number, spanDays = 100) => {
     for (let i = 0; i < n; i++) {
-      // Hunting days from mid-November through February.
-      const day = new Date(year, 10, 15 + Math.floor((i / n) * 100) + Math.floor(r() * 3));
+      // Hunting days from mid-November on (through February last season; up to today this season).
+      const day = new Date(year, 10, 15 + Math.floor((i / n) * spanDays) + Math.floor(r() * 3));
       const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
       const ci = Math.floor(r() * courses.length);
       const course = courses[ci];
@@ -177,7 +180,7 @@ export function buildDemo(): DemoData {
     }
   };
   makeSeason(lastSeason, startYear - 1, 22, 0.82, 0.55);
-  makeSeason(season, startYear, 16, 1, 0.6);
+  makeSeason(season, startYear, 16, 1, 0.6, 66); // Nov 15 – Jan 21
   hunts.sort((a, b) => b.date.localeCompare(a.date));
 
   const counts: CoveyCountRow[] = courses.map((c, i) => {
@@ -245,23 +248,24 @@ export function buildDemo(): DemoData {
     dog_id: null, course_id: null, season, timestamp: `${scoutDay}${3 + (i % 3)}T10:2${i}:00`, notes, created_by: "demo",
   }));
 
-  const seasonDates = hunts.filter((h) => h.season === season).map((h) => h.date).sort();
-  const today = seasonDates[Math.floor(seasonDates.length * 0.7)] ?? `${startYear}-12-15`;
-  // A plausible week: two cool, damp, calm mornings (good scenting), one wet day, the rest middling.
-  const looks: [number, number, number, number, number, string][] = [
-    [62, 48, 42, 12, 10, "Partly Cloudy"], // Good
-    [41, 82, 36, 4, 5, "Mainly Clear"], // Excellent
-    [58, 92, 55, 15, 80, "Rain"], // wet
-    [74, 38, 38, 17, 10, "Clear"], // Fair
-    [39, 85, 35, 3, 5, "Foggy"], // Excellent
-    [80, 30, 45, 19, 20, "Overcast"], // Poor
-    [66, 55, 44, 10, 10, "Partly Cloudy"], // Good
+  // A late-January week in south Georgia: one excellent cool, damp, calm morning (Sunday), a rain day,
+  // the rest middling. [morning °F, humidity %, dew point °F, wind mph, rain %, high, low, sky]
+  const looks: [number, number, number, number, number, number, number, string][] = [
+    [40, 55, 26, 10, 10, 58, 38, "Partly Cloudy"], // Good
+    [41, 82, 36, 4, 5, 55, 35, "Mainly Clear"], // Excellent
+    [45, 97, 44, 20, 80, 52, 41, "Rain"], // Poor: rain washes scent out
+    [50, 30, 20, 16, 10, 61, 42, "Clear"], // Fair: dry and breezy
+    [44, 50, 28, 12, 10, 60, 40, "Partly Cloudy"], // Good
+    [48, 35, 22, 16, 20, 63, 44, "Overcast"], // Fair
+    [42, 58, 28, 9, 10, 57, 37, "Mainly Clear"], // Good
   ];
-  const forecast: DayForecast[] = looks.map(([t, h, dp, w, rain, description], i) => {
+  const forecast: DayForecast[] = looks.map(([t, h, dp, w, rain, high, low, description], i) => {
     const day = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)) + i);
     const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
     const morning = { temperature: t, humidity: h, dewPoint: dp, windSpeed: w };
-    return { date, morning, scent: scentingScore(morning), rainChance: rain, high: t + 14, low: t - 6, description };
+    const scent = scentingScore(morning);
+    // The scenting model doesn't account for rain; a soaking morning is a poor one whatever it scores.
+    return { date, morning, scent: rain >= 70 ? { ...scent, rating: "Poor" as const } : scent, rainChance: rain, high, low, description };
   });
 
   return { property, courses, dogs, hunts, marks, counts, conditions, tract: TRACT, scoutCoveys, scoutNotes, today, forecast, season, lastSeason };
