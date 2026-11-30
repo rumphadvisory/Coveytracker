@@ -46,7 +46,7 @@ export default function Home() {
             src="/logo-full.png"
             alt="CoveyTracker: wild quail intelligence for conservation, management and sporting"
             width={1000}
-            height={713}
+            height={708}
             priority
             className="mx-auto h-auto w-full max-w-sm sm:max-w-md"
           />
