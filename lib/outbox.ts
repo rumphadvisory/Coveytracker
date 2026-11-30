@@ -6,6 +6,8 @@
 // Uploads are idempotent: an insert that hits a duplicate-key error already landed on an
 // earlier attempt; updates can simply be repeated.
 
+import { isViewOnly, ReadOnlyError } from "./support.ts";
+
 export type OutboxTable = "gps_marks" | "hunts" | "dog_runs" | "covey_counts" | "habitat_work";
 type Row = { id: string } & Record<string, unknown>;
 
@@ -76,6 +78,8 @@ function save(propertyId: string, ops: Op[], notify = true) {
 
 /** Append ops in order. An insert whose row id is already queued replaces it in place. */
 export function enqueue(propertyId: string, ...newOps: Op[]) {
+  // Support "view as" is read only: refuse instead of queueing writes the database would reject.
+  if (isViewOnly()) throw new ReadOnlyError();
   const ops = loadOutbox(propertyId);
   for (const op of newOps) {
     const i = op.kind === "insert" ? ops.findIndex((o) => o.kind === "insert" && o.id === op.id) : -1;

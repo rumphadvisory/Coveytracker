@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient, type Supabase } from "@/lib/supabase/client";
 import { isNetworkError } from "@/lib/outbox";
+import { clearSupport, readSupport, writeSupport, type SupportView } from "@/lib/support";
 import type { CourseRow, DogRow, PropertyRow, Role } from "@/types/database";
 
 const STORAGE_KEY = "ct:propertyId";
@@ -33,6 +34,10 @@ interface Ctx {
   setDefaultProperty: (id: string | null) => void;
   reloadRoster: () => Promise<void>;
   reloadMemberships: () => Promise<void>;
+  /** Set while a platform admin is viewing or supporting someone else's account. */
+  support: SupportView | null;
+  /** View-only support: no changes can be saved. */
+  readOnly: boolean;
 }
 
 const PropertyContext = createContext<Ctx | null>(null);
@@ -56,6 +61,8 @@ function readCache<T>(k: string): T | null {
 }
 
 function writeCache(k: string, v: unknown) {
+  // Never keep another account's data in this phone's offline copies while helping as support.
+  if (readSupport()) return;
   try {
     localStorage.setItem(CACHE_PREFIX + k, JSON.stringify(v));
   } catch {}
@@ -105,8 +112,49 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
   const [courses, setCourses] = useState<CourseRow[]>([]);
   const [knownDogs, setKnownDogs] = useState<Record<string, string>>(() => readCache<Record<string, string>>("dog-names") ?? {});
   const [error, setError] = useState<string | null>(null);
+  const [support, setSupport] = useState<SupportView | null>(null);
+
+  /** Admin opening a tester's account (Command center → Open in app). Returns true when handled. */
+  const loadSupport = useCallback(async (): Promise<boolean> => {
+    const want = readSupport();
+    if (!want) return false;
+    const { data: auth } = await sb.auth.getUser();
+    const [admin, prop] = await Promise.all([
+      sb.rpc("is_platform_admin"),
+      sb.from("properties").select("*").eq("id", want.propertyId).maybeSingle(),
+    ]);
+    if (!auth.user || !admin.data || !prop.data) {
+      clearSupport();
+      return false;
+    }
+    let view = want;
+    if (want.mode === "support") {
+      // Only while this admin's support session is still on; otherwise fall back to view only.
+      const s = await sb
+        .from("support_sessions")
+        .select("id, expires_at")
+        .eq("property_id", want.propertyId)
+        .eq("admin_id", auth.user.id)
+        .is("ended_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .order("started_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      view = s.data
+        ? { ...want, sessionId: s.data.id, expiresAt: s.data.expires_at }
+        : { propertyId: want.propertyId, propertyName: want.propertyName, mode: "view" };
+    }
+    view = { ...view, propertyName: prop.data.name };
+    writeSupport(view);
+    setSupport(view);
+    setUser(auth.user);
+    setMemberships([{ role: view.mode === "support" ? "manager" : "handler", property: prop.data as PropertyRow }]);
+    setPropertyId(want.propertyId);
+    return true;
+  }, [sb]);
 
   const reloadMemberships = useCallback(async () => {
+    if (await loadSupport()) return;
     // getSession reads the local session (works with no signal); getUser verifies it with the server.
     const {
       data: { session },
@@ -162,13 +210,14 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       router.replace("/onboarding");
       return;
     }
+    setSupport(null);
     setMemberships(list);
     const stored = readStored();
     setPropertyId((cur) => {
       const want = cur ?? stored;
       return list.some((m) => m.property.id === want) ? want : list[0].property.id;
     });
-  }, [sb, router]);
+  }, [sb, router, loadSupport]);
 
   const reloadRoster = useCallback(async () => {
     if (!propertyId) return;
@@ -225,6 +274,7 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
   const [defaultPropertyId, setDefaultId] = useState<string | null>(null);
   useEffect(() => setDefaultId(readDefault()), []);
   const setDefaultProperty = useCallback((id: string | null) => {
+    if (readSupport()) return;
     try {
       if (id) localStorage.setItem(DEFAULT_KEY, id);
       else localStorage.removeItem(DEFAULT_KEY);
@@ -233,6 +283,7 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
   }, []);
 
   const switchProperty = useCallback((id: string) => {
+    if (readSupport()) return; // helping one account at a time
     try {
       localStorage.setItem(STORAGE_KEY, id);
       sessionStorage.setItem(SESSION_KEY, id);
@@ -254,7 +305,7 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       memberships,
       property: m.property,
       role: m.role,
-      canManage: m.role === "owner" || m.role === "manager",
+      canManage: support ? support.mode === "support" : m.role === "owner" || m.role === "manager",
       isOwner: m.role === "owner",
       dogs,
       activeDogs: dogs.filter((d) => d.active),
@@ -266,8 +317,10 @@ export default function PropertyProvider({ children }: { children: React.ReactNo
       setDefaultProperty,
       reloadRoster,
       reloadMemberships,
+      support,
+      readOnly: support?.mode === "view",
     };
-  }, [sb, user, memberships, propertyId, dogs, courses, knownDogs, switchProperty, defaultPropertyId, setDefaultProperty, reloadRoster, reloadMemberships]);
+  }, [sb, user, memberships, propertyId, dogs, courses, knownDogs, switchProperty, defaultPropertyId, setDefaultProperty, reloadRoster, reloadMemberships, support]);
 
   if (error) {
     return <div className="p-6 text-red-700">Couldn&apos;t load your properties: {error}</div>;

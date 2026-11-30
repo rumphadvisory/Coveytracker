@@ -1,34 +1,62 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FAQ, searchFaq } from "../lib/faq.ts";
-import { MAX_PER_SESSION, deviceSummary, newThrottle, shouldSend } from "../lib/telemetry.ts";
+import { activeSession, isActive, isReadOnlyError, parseSupport, ReadOnlyError, supportNoticeEmail, timeLeft } from "../lib/support.ts";
 
-test("FAQ search matches every word, across question and answer", () => {
-  const all = FAQ.reduce((a, s) => a + s.items.length, 0);
-  assert.ok(all >= 20);
-  assert.equal(searchFaq("").reduce((a, s) => a + s.items.length, 0), all);
-  const garmin = searchFaq("garmin gpx");
-  assert.deepEqual(garmin.flatMap((s) => s.items.map((i) => i.id)), ["garmin", "boundary", "no-phone"]); // boundary files and after-the-hunt tracks can come from Garmin too
-  assert.ok(searchFaq("signal").some((s) => s.items.some((i) => i.id === "offline")));
-  assert.equal(searchFaq("zzzz nothing").length, 0);
-  // FAQ ids are unique (used as page anchors)
-  const ids = FAQ.flatMap((s) => s.items.map((i) => i.id));
-  assert.equal(new Set(ids).size, ids.length);
+const now = Date.parse("2026-12-01T15:00:00Z");
+const iso = (ms: number) => new Date(ms).toISOString();
+
+test("support view parses only well-formed values", () => {
+  assert.equal(parseSupport(null), null);
+  assert.equal(parseSupport("not json"), null);
+  assert.equal(parseSupport(JSON.stringify({ propertyId: "p1", mode: "edit" })), null);
+  assert.deepEqual(parseSupport(JSON.stringify({ propertyId: "p1", propertyName: "Pine Hill", mode: "view", sessionId: "s1" })), {
+    propertyId: "p1",
+    propertyName: "Pine Hill",
+    mode: "view",
+  });
+  assert.deepEqual(parseSupport(JSON.stringify({ propertyId: "p1", mode: "support", sessionId: "s1", expiresAt: "2026-12-08T15:00:00Z" })), {
+    propertyId: "p1",
+    propertyName: "this account",
+    mode: "support",
+    sessionId: "s1",
+    expiresAt: "2026-12-08T15:00:00Z",
+  });
 });
 
-test("trouble signals are sent once each, up to a cap", () => {
-  const t = newThrottle();
-  assert.equal(shouldSend(t, "error", "boom"), true);
-  assert.equal(shouldSend(t, "error", "boom"), false);
-  assert.equal(shouldSend(t, "stuck_upload", "boom"), true); // different kind
-  for (let i = 0; i < 100; i++) shouldSend(t, "error", `e${i}`);
-  assert.equal(t.sent, MAX_PER_SESSION);
+test("a session is active until it ends or expires", () => {
+  assert.equal(isActive({ ended_at: null, expires_at: iso(now + 60_000) }, now), true);
+  assert.equal(isActive({ ended_at: null, expires_at: iso(now - 1) }, now), false);
+  assert.equal(isActive({ ended_at: iso(now - 10), expires_at: iso(now + 60_000) }, now), false);
 });
 
-test("device summary has no identifiers", () => {
-  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
-  assert.equal(deviceSummary(iphone, 390, true), "iOS 18.1 · Safari · home-screen app · 390px");
-  const android = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
-  assert.equal(deviceSummary(android), "Android 15 · Chrome");
-  assert.match(deviceSummary(iphone + " [FBAN/FBIOS]"), /in Facebook\/Instagram/);
+test("the newest active session wins", () => {
+  const rows = [
+    { id: "old", started_at: "2026-11-20T00:00:00Z", ended_at: null, expires_at: iso(now + 1000) },
+    { id: "ended", started_at: "2026-11-30T00:00:00Z", ended_at: "2026-11-30T01:00:00Z", expires_at: iso(now + 1000) },
+    { id: "new", started_at: "2026-11-29T00:00:00Z", ended_at: null, expires_at: iso(now + 1000) },
+    { id: "expired", started_at: "2026-12-01T00:00:00Z", ended_at: null, expires_at: iso(now - 1000) },
+  ];
+  assert.equal(activeSession(rows, now)?.id, "new");
+  assert.equal(activeSession([], now), null);
+});
+
+test("time left reads in days, then hours", () => {
+  assert.equal(timeLeft(iso(now + 7 * 86_400_000), now), "7 days left");
+  assert.equal(timeLeft(iso(now + 5 * 3_600_000 + 60_000), now), "5 hours left");
+  assert.equal(timeLeft(iso(now + 20 * 60_000), now), "ends soon");
+  assert.equal(timeLeft(iso(now - 1), now), "ended");
+});
+
+test("read-only errors are recognized", () => {
+  assert.equal(isReadOnlyError(new ReadOnlyError()), true);
+  assert.equal(isReadOnlyError(new Error("other")), false);
+});
+
+test("the owner email says what support can and can't do and how to end it", () => {
+  const m = supportNoticeEmail({ ownerName: "Ethan Smith", propertyName: "Pine Hill", expiresAt: "2026-12-08T15:00:00Z", reason: "Fix the course outline" });
+  assert.equal(m.subject, "CoveyTracker support access for Pine Hill");
+  assert.match(m.body, /^Hi Ethan,/);
+  assert.match(m.body, /help with: Fix the course outline/);
+  assert.match(m.body, /can't delete your property or change its owner/);
+  assert.match(m.body, /Manage, then Team, and tap End access/);
 });

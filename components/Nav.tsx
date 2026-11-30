@@ -8,6 +8,7 @@ import Icon from "./Icon";
 import FeedbackButton from "./FeedbackButton";
 import { useProperty } from "./PropertyProvider";
 import { SECTIONS, activeHref, sectionFor, sectionItems } from "@/lib/nav";
+import { SupportStrip } from "./SupportBanner";
 
 export default function Nav() {
   const path = usePathname();
@@ -40,6 +41,7 @@ export default function Nav() {
   return (
     <>
       <header className="sticky top-0 z-[1000] border-b print:hidden border-line bg-white/95 backdrop-blur">
+        <SupportStrip />
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2">
           <Link href="/home" className="flex shrink-0 items-center gap-2">
             <Image src="/logo-mark.png" alt="CoveyTracker" width={48} height={48} className="h-12 w-12" />
