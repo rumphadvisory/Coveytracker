@@ -44,9 +44,9 @@ export default function Home() {
           {/* Full logo for prominence on the home page; the square badge is used in the tab, header and app icon. */}
           <Image
             src="/logo-full.png"
-            alt="CoveyTracker: GPS covey mapping and hunting-dog performance analytics for quail plantations"
+            alt="CoveyTracker: wild quail intelligence for conservation, management and sporting"
             width={1000}
-            height={718}
+            height={713}
             priority
             className="mx-auto h-auto w-full max-w-sm sm:max-w-md"
           />
