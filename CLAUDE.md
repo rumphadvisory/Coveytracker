@@ -179,6 +179,10 @@ tests/                  # node:test unit tests for lib/ logic
   suggested/default dates are used. Update the STATES table before each season (check each agency's page).
 - Default property: per device (`coveytracker:default-property`, survives sign-out); the property switched to stays for
   the open session (sessionStorage). Home is the landing page; Field stays one tap away.
+- Opening the app (components/ResumeLaunch, lib/resume.ts): iPhones keep the start page from when the icon was added
+  (icons added before Nov 28 open /field). On a fresh launch (sessionStorage `ct:launched` unset) onto /home or /field:
+  a Field Mode hunt in progress → /field; else the last page (`ct:last-page`, within 12 h) → else /home. Direct links
+  are respected. `ct:last-page` is cleared at sign-out like all ct:* keys.
 - Install banner (components/InstallBanner on Home): phones only, hidden when running standalone or for 14 days after
   "Not now"; Android uses beforeinstallprompt when offered; iOS steps say to sign in with the 6-digit code.
 - Support & admin: `support_tickets` (anyone inserts; sender or platform admin reads), `client_events` (trouble signals:
