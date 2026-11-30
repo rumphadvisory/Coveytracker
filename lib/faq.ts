@@ -110,6 +110,13 @@ export const FAQ: FaqSection[] = [
     icon: "map",
     items: [
       {
+        id: "layers",
+        q: "How do I show or hide things on the map?",
+        a: "On the Covey map (Conserve → Covey map) tap Layers and turn on or off parcels, courses, habitat work, coveys, dog contacts, routes, covey counts and scout notes. The time range beside it (this season, last 30 days, last season, all time or your own dates) filters the dots, routes and habitat work, so you can stack a season of coveys over your courses or compare two seasons. Coveys show how they were found: solid for pointed, a ring for flushed wild, a dark rim for shot.",
+        href: "/map",
+        linkText: "Open the Covey map",
+      },
+      {
         id: "walk-boundary",
         q: "Can I walk the boundary with my phone to map it?",
         a: "Yes. Open Boundaries (Conserve → Boundaries), or tap Draw outline on a parcel or course, then choose Draw on map. Walk: drop corners is the most precise for fence lines: stand at each corner and tap Drop corner here. Walk: trace the edge records your path as you walk creeks and tree lines, skips bad GPS points and smooths the line. Keep the app open with the screen on while you walk; it uses about 10 to 15 percent battery an hour.",

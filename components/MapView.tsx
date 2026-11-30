@@ -99,6 +99,8 @@ export interface MapTrack {
   color: string;
   /** [lat, lng] */
   points: [number, number][];
+  /** Name tag at the end of the line (default on; off when many routes are shown at once). */
+  showLabel?: boolean;
 }
 
 export interface MapArea {
@@ -107,7 +109,9 @@ export interface MapArea {
   color: string;
   shapes: BoundaryShape[];
   /** Property outlines are drawn as a heavy line with no fill; courses get a light fill. */
-  kind: "property" | "course" | "preview";
+  kind: "property" | "course" | "preview" | "work";
+  /** Dashed outline (e.g. planned habitat work). */
+  dashed?: boolean;
   /** Label each shape with this area's label even for a single property outline (farm parcels). */
   showLabel?: boolean;
   /** Fill opacity override (e.g. a light status tint on parcels). */
@@ -206,13 +210,16 @@ export default function MapView({
           rings[0]?.forEach((p) => areaPts.push(p));
           const poly = Lf.polygon(rings, {
             color: a.color,
-            weight: a.kind === "property" ? 4 : 2.5,
-            dashArray: a.kind === "preview" ? "8 6" : undefined,
+            weight: a.kind === "property" ? 4 : a.kind === "work" ? 1.75 : 2.5,
+            dashArray: a.kind === "preview" ? "8 6" : a.dashed ? "4 5" : undefined,
             fillColor: a.color,
-            fillOpacity: a.fillOpacity ?? (a.kind === "property" ? 0 : 0.12),
-            interactive: false,
+            fillOpacity: a.fillOpacity ?? (a.kind === "property" ? 0 : a.kind === "work" ? 0.32 : 0.12),
+            interactive: a.kind === "work",
           }).addTo(areasLayer.current);
-          if (a.kind !== "property" || a.shapes.length > 1 || a.showLabel)
+          if (a.kind === "work") {
+            // Many work areas overlap courses: name them on tap, not with permanent labels.
+            poly.bindPopup(popupNode(a.label, []));
+          } else if (a.kind !== "property" || a.shapes.length > 1 || a.showLabel)
             poly.bindTooltip(labelNode(a.kind === "property" && !a.showLabel ? shp.name : a.label), {
               permanent: true,
               direction: "center",
@@ -226,9 +233,10 @@ export default function MapView({
         Lf.polyline(t.points, { color: "#1f1d1a", weight: 6, opacity: 0.55, interactive: false }).addTo(areasLayer.current);
         Lf.polyline(t.points, { color: t.color, weight: 3, opacity: 0.95, interactive: false }).addTo(areasLayer.current);
         Lf.circleMarker(t.points[0], { radius: 4, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1, interactive: false }).addTo(areasLayer.current);
-        Lf.circleMarker(t.points[t.points.length - 1], { radius: 5, color: "#1f1d1a", weight: 2, fillColor: t.color, fillOpacity: 1 })
-          .bindTooltip(labelNode(t.label), { permanent: true, direction: "right", className: "ct-area-label" })
-          .addTo(areasLayer.current);
+        const end = Lf.circleMarker(t.points[t.points.length - 1], { radius: 5, color: "#1f1d1a", weight: 2, fillColor: t.color, fillOpacity: 1 });
+        if (t.showLabel === false) end.bindPopup(popupNode(t.label, []));
+        else end.bindTooltip(labelNode(t.label), { permanent: true, direction: "right", className: "ct-area-label" });
+        end.addTo(areasLayer.current);
         t.points.forEach((p) => areaPts.push(p));
       }
       if (draft?.length) {
@@ -255,7 +263,14 @@ export default function MapView({
         ...(m.notes ? [m.notes] : []),
       ];
       const title = m.type === "contact" ? "Dog contact" : m.category ? scoutTitle(m) : "Covey find";
-      Lf.circleMarker([m.lat, m.lng], { radius: 7, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.95 })
+      // Coveys read by how they were found: solid = pointed (or scouted), ring = flushed, dark rim = shot.
+      const style =
+        m.type === "covey" && m.category === "flushed"
+          ? { radius: 7, color: color, weight: 3, fillColor: "#fff", fillOpacity: 0.9 }
+          : m.type === "covey" && m.category === "shot"
+            ? { radius: 7, color: "#1f1d1a", weight: 3, fillColor: color, fillOpacity: 1 }
+            : { radius: 7, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.95 };
+      Lf.circleMarker([m.lat, m.lng], style)
         .bindPopup(popupNode(title, lines))
         .addTo(marksLayer.current);
       pts.push([m.lat, m.lng]);
