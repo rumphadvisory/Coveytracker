@@ -11,22 +11,23 @@ import { SECTIONS, activeHref, sectionFor, sectionItems } from "@/lib/nav";
 
 export default function Nav() {
   const path = usePathname();
-  const { sb, property, memberships, switchProperty, defaultPropertyId, setDefaultProperty } = useProperty();
-  // Platform admins get a link to the command center (checked once per session).
+  const { sb, user, property, memberships, switchProperty, defaultPropertyId, setDefaultProperty } = useProperty();
+  // Platform admins get the Command center tab. Only a "yes" is remembered (per account, for the open session),
+  // so a newly added admin sees it on the next page load without closing the app.
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
+    const key = `ct:is-admin:${user.id}`;
     try {
-      const cached = sessionStorage.getItem("ct:is-admin");
-      if (cached != null) return setIsAdmin(cached === "1");
+      if (sessionStorage.getItem(key) === "1") return setIsAdmin(true);
     } catch {}
     sb.rpc("is_platform_admin").then(({ data, error }) => {
       if (error) return;
       setIsAdmin(!!data);
       try {
-        sessionStorage.setItem("ct:is-admin", data ? "1" : "0");
+        if (data) sessionStorage.setItem(key, "1");
       } catch {}
     });
-  }, [sb]);
+  }, [sb, user.id]);
   const section = sectionFor(path);
   const current = activeHref(path);
   const tabs = sectionItems(section, isAdmin);
