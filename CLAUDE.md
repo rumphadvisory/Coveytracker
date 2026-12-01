@@ -106,7 +106,7 @@ tests/                  # node:test unit tests for lib/ logic
 - Covey marks: orange (#e76624). Dog contacts: blue (#257de0). Current position: green.
 - Season format: "2025-2026" (Aug–Jul boundary) — always use `seasonForDate()`.
 - All data scoped to property_id via RLS. Never trust the client for authorization.
-- Magic link auth (no passwords); 6-digit code entry also supported.
+- Magic link auth (no passwords); 8-digit code entry also supported.
 - DB auto-calcs (generated columns / triggers — never write these from the client):
   - total_coveys_seen = pointed + flushed_wild
   - total_birds_adult = cocks + hens
@@ -189,7 +189,7 @@ tests/                  # node:test unit tests for lib/ logic
   a Field Mode hunt in progress → /field; else the last page (`ct:last-page`, within 12 h) → else /home. Direct links
   are respected. `ct:last-page` is cleared at sign-out like all ct:* keys.
 - Install banner (components/InstallBanner on Home): phones only, hidden when running standalone or for 14 days after
-  "Not now"; Android uses beforeinstallprompt when offered; iOS steps say to sign in with the 6-digit code.
+  "Not now"; Android uses beforeinstallprompt when offered; iOS steps say to sign in with the 8-digit code.
 - Support & admin: `support_tickets` (anyone inserts; sender or platform admin reads), `client_events` (trouble signals:
   error, stuck_upload, auth_failed, setup, offline; insert-only for the app, admins read; throttled 25/session, once
   each), `platform_admins` (added only via SQL editor) with `is_platform_admin()`, admin select policies on all tables,
@@ -237,7 +237,10 @@ tests/                  # node:test unit tests for lib/ logic
   "Scout", Manage says Place / Hunting group and hides Parcels + Combine (combine only within the same kind), Home drops
   the harvest budget, management calendar and LAND_ACTIONS and shows the daily bag limit, setupSteps/coaching skip outline
   and courses. Onboarding starts with a kind step; hunter places skip the outline. Only send `kind` on insert when it
-  isn't "property". Daily bag limit: lib/bag.ts `bagLimit(place, date)` from STATES (wild seasons only), shown in Log hunt.
+  isn't "property". Hunter onboarding: optional outline step ("Skip: just mark coveys" primary; WMA files from state agencies),
+  kennel named after the person (`personalKennel(my_beta_name())`, e.g. "Rumph Kennel"), and dogs already in their kennels
+  can be brought along (property_guest_dogs) instead of re-added. PropertyFields has "Pick on the map" (MapView `startView`).
+  Sign-in codes are 8 digits (Supabase OTP length); copy says 8-digit. Daily bag limit: lib/bag.ts `bagLimit(place, date)` from STATES (wild seasons only), shown in Log hunt.
   `species` (default 'quail') on gps_marks, hunts, covey_counts readies future dove/waterfowl modules.
 - Print: app chrome (Nav header/bottom bar, QueueSync strip) is `print:hidden`; reports print cleanly to PDF.
 

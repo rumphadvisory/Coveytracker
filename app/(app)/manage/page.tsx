@@ -482,7 +482,7 @@ export default function ManagePage() {
               onChange={setValues}
               disabled={!canManage}
               nameLabel={hunter ? "Name of the place" : undefined}
-              namePlaceholder={hunter ? "Silver Lake WMA" : undefined}
+              namePlaceholder={hunter ? "Pine Ridge WMA" : undefined}
             />
             {canManage && (
               <button className="btn-primary w-full">Save {words.place}</button>

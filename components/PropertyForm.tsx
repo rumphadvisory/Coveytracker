@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { getPosition } from "@/lib/gps";
 import { errorMessage } from "@/lib/data";
 import {
@@ -11,6 +12,15 @@ import {
   type Axis,
 } from "@/lib/coords";
 import Icon from "./Icon";
+import type { ExtraPoint } from "./MapView";
+
+const MapView = dynamic(() => import("./MapView"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full w-full animate-pulse rounded-2xl bg-sand-dark" />
+  ),
+});
+const noName = () => "";
 
 export interface PropertyValues {
   name: string;
@@ -104,11 +114,28 @@ export default function PropertyFields({
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
 
   const lat = parseCoordinate(values.lat, "lat");
   const lng = parseCoordinate(values.lng, "lng");
   const west = lat != null && lng != null ? suspectMissingWest(lat, lng) : null;
   const unreadable = coordsError(values);
+  const pin = useMemo<ExtraPoint[]>(
+    () =>
+      lat != null && lng != null
+        ? [
+            {
+              id: "center",
+              lat,
+              lng,
+              title: values.name.trim() || "Here",
+              lines: [],
+              color: "#3d6e38",
+            },
+          ]
+        : [],
+    [lat, lng, values.name],
+  );
 
   function setPair(la: number, ln: number) {
     onChange({ ...values, lat: String(la), lng: String(ln) });
@@ -161,7 +188,9 @@ export default function PropertyFields({
         />
       </div>
       <div>
-        <span className="label">Property center (for weather and maps)</span>
+        <span className="label">
+          {nameLabel ? "Where it is" : "Property center"} (for weather and maps)
+        </span>
         <div className="grid grid-cols-2 gap-2">
           <CoordInput
             axis="lat"
@@ -227,14 +256,46 @@ export default function PropertyFields({
               <Icon name="content_paste" className="text-[18px]" />
               Paste from Maps
             </button>
+            <button
+              type="button"
+              className="btn-ghost text-xs"
+              onClick={() => setPicking((v) => !v)}
+              aria-expanded={picking}
+            >
+              <Icon name="map" className="text-[18px]" />
+              {picking ? "Hide map" : "Pick on the map"}
+            </button>
+          </div>
+        )}
+        {picking && !disabled && (
+          <div className="mt-2 space-y-1">
+            <p className="text-xs text-bark">
+              Zoom in and tap the middle of the place. Switch to Hybrid to see
+              roads and town names.
+            </p>
+            <MapView
+              className="h-[45vh] min-h-[260px]"
+              marks={[]}
+              courseName={noName}
+              dogName={noName}
+              extraPoints={pin}
+              showLegend={false}
+              homeLabel="Pin"
+              startView={{ center: [34.5, -86.5], zoom: 5 }}
+              fitKey="pick-center"
+              onMapClick={(la, ln) =>
+                onChange({ ...values, lat: la.toFixed(5), lng: ln.toFixed(5) })
+              }
+            />
           </div>
         )}
         {err && <p className="text-xs text-red-700">{err}</p>}
         {!disabled && (
           <p className="mt-1 text-xs text-bark">
-            In Google or Apple Maps, press and hold on the property to drop a
-            pin, copy its coordinates, then tap Paste from Maps. You can also
-            type them, e.g. 31.9466 N and 85.645 W.
+            No coordinates handy? Tap Pick on the map. Or in Google or Apple
+            Maps, press and hold to drop a pin, copy its coordinates, then tap
+            Paste from Maps. You can also type them, e.g. 31.9466 N and 85.645
+            W.
           </p>
         )}
       </div>

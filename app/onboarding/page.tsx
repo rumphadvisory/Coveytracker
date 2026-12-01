@@ -16,6 +16,8 @@ import {
   PLACE_KINDS,
   SETUP_KINDS,
   isHunterPlace,
+  personalKennel,
+  placeKind,
   type PlaceKind,
 } from "@/lib/places";
 
@@ -99,6 +101,12 @@ export default function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasOthers, setHasOthers] = useState(false);
+  // Hunters who already have a kennel (their own land, or an earlier place): bring those dogs instead of re-adding them.
+  const [myDogs, setMyDogs] = useState<
+    { id: string; name: string; kennel: string }[]
+  >([]);
+  const [bring, setBring] = useState<Set<string>>(new Set());
+  const [myName, setMyName] = useState("");
 
   useEffect(() => {
     // Pick up invites first — an invited user shouldn't have to create a property.
@@ -114,13 +122,18 @@ export default function Onboarding() {
       if (back && (at === "roster" || at === "team")) {
         const { data: p } = await sb
           .from("properties")
-          .select("id, name")
+          .select("*")
           .eq("id", back)
           .maybeSingle();
         if (p) {
           setPropertyId(p.id);
           setValues((v) => ({ ...v, name: p.name }));
-          setKennelName(`${p.name} Kennel`);
+          setKind(placeKind(p));
+          setKennelName(
+            isHunterPlace(p)
+              ? personalKennel(await betaName())
+              : `${p.name} Kennel`,
+          );
           setStep(at);
           setHasOthers(true);
           return;
@@ -129,7 +142,59 @@ export default function Onboarding() {
       if ((accepted ?? 0) > 0) router.replace("/home");
       else setHasOthers((count ?? 0) > 0);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sb, router]);
+
+  // The name they joined the beta with (for a hunter's kennel), if the lookup exists yet.
+  async function betaName(): Promise<string> {
+    const { data, error } = await sb.rpc("my_beta_name");
+    const n = !error && typeof data === "string" ? data : "";
+    setMyName(n);
+    return n;
+  }
+
+  // Dogs already in a kennel they belong to, so a hunter can bring them to the new place.
+  useEffect(() => {
+    if (!hunter) return;
+    let live = true;
+    (async () => {
+      if (!myName) await betaName();
+      const { data: auth } = await sb.auth.getUser();
+      if (!auth.user) return;
+      const { data: ks } = await sb
+        .from("kennel_members")
+        .select("kennel_id, kennel:kennels(id, name)")
+        .eq("user_id", auth.user.id);
+      const kennels = (ks ?? []) as unknown as {
+        kennel_id: string;
+        kennel: { id: string; name: string } | null;
+      }[];
+      const ids = kennels.map((k) => k.kennel_id);
+      if (!ids.length) return;
+      const { data: ds } = await sb
+        .from("dogs")
+        .select("id, name, kennel_id, active")
+        .in("kennel_id", ids)
+        .eq("active", true);
+      if (!live) return;
+      const names = new Map(
+        kennels.map((k) => [k.kennel_id, k.kennel?.name ?? "Your kennel"]),
+      );
+      const list = (ds ?? [])
+        .filter((d) => d.kennel_id)
+        .map((d) => ({
+          id: d.id as string,
+          name: d.name as string,
+          kennel: names.get(d.kennel_id as string) ?? "Your kennel",
+        }));
+      setMyDogs(list);
+      setBring(new Set(list.map((d) => d.id)));
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hunter, sb]);
 
   async function createProperty(e: React.FormEvent) {
     e.preventDefault();
@@ -153,14 +218,16 @@ export default function Onboarding() {
     setBusy(false);
     if (error) return setError(error.message);
     setPropertyId(data.id);
-    setKennelName(`${values.name.trim()} Kennel`);
+    setKennelName(
+      hunter ? personalKennel(myName) : `${values.name.trim()} Kennel`,
+    );
     try {
       // Open the app on the new property (outlining happens there next).
       localStorage.setItem("ct:propertyId", data.id);
       sessionStorage.setItem("ct:session-property", data.id);
     } catch {}
-    // Public land and leases aren't yours to outline or divide into courses: straight to dogs.
-    setStep(hunter ? "roster" : "outline");
+    // Hunters: the outline step is optional and says so.
+    setStep("outline");
   }
 
   async function saveRoster() {
@@ -180,9 +247,17 @@ export default function Onboarding() {
           .insert(dogs.map((name) => ({ name, property_id: propertyId })));
         if (error) throw error;
       }
+      if (bring.size) {
+        const { error } = await sb
+          .from("property_guest_dogs")
+          .insert(
+            [...bring].map((dog_id) => ({ property_id: propertyId, dog_id })),
+          );
+        if (error && error.code !== "23505") throw error;
+      }
       // Every property gets a home kennel automatically; let them name it here.
       const name = kennelName.trim();
-      if (name) {
+      if (name && !(hunter && myDogs.length > 0 && dogs.length === 0)) {
         const { data: prop } = await sb
           .from("properties")
           .select("kennel_id")
@@ -217,15 +292,13 @@ export default function Onboarding() {
     setInvite({ ...invite, email: "" });
   }
 
-  const steps: Step[] = hunter
-    ? ["kind", "property", "roster", "team"]
-    : ["kind", "property", "outline", "roster", "team"];
+  const steps: Step[] = ["kind", "property", "outline", "roster", "team"];
   const stepName: Record<Step, string> = hunter
     ? {
         kind: "Where you hunt",
         property: "The place",
-        outline: "Outline",
-        roster: "Dogs and kennel",
+        outline: "Outline the area (optional)",
+        roster: "Your dogs",
         team: "Your hunting group",
       }
     : {
@@ -318,23 +391,24 @@ export default function Onboarding() {
             <p className="text-sm text-bark">
               Name the place (for example the WMA or the farm you lease) and set
               its location: tap <strong>Use my current location</strong> when
-              you&apos;re there, or paste coordinates from Google Maps. The
-              location centers your maps and weather and tells the app which
-              state&apos;s season and bag limit apply.
+              you&apos;re there, <strong>Pick on the map</strong>, or paste
+              coordinates from Google Maps. The location centers your maps and
+              weather and tells the app which state&apos;s season and bag limit
+              apply.
             </p>
           ) : (
             <p className="text-sm text-bark">
               Give the property a name and set its location. The easiest way:
               stand on the property and tap{" "}
-              <strong>Use my current location</strong>, or paste coordinates
-              from Google Maps. The location centers your maps and weather and
-              tells the app which state&apos;s season applies.
+              <strong>Use my current location</strong>, pick it on the map, or
+              paste coordinates from Google Maps. The location centers your maps
+              and weather and tells the app which state&apos;s season applies.
             </p>
           )}
           <PropertyFields
             values={values}
             onChange={setValues}
-            namePlaceholder={hunter ? "Silver Lake WMA" : undefined}
+            namePlaceholder={hunter ? "Pine Ridge WMA" : undefined}
             nameLabel={hunter ? "Name of the place" : undefined}
           />
           <button
@@ -354,7 +428,51 @@ export default function Onboarding() {
         </form>
       )}
 
-      {step === "outline" && (
+      {step === "outline" && hunter && (
+        <div className="card space-y-4">
+          <p className="text-sm text-bark">
+            Optional: put {values.name.trim() || "the area"} on your map. An
+            outline shows the ground you hunt, works out the acres and lets you
+            name the units or fields you hunt. Or skip it and just mark coveys:
+            you can outline any time from Scout, then Outline.
+          </p>
+          <ul className="space-y-2 text-sm">
+            <li className="flex gap-2">
+              <Icon name="upload_file" className="text-forest" />
+              <span>
+                <strong>Upload a map file.</strong> Many state wildlife agencies
+                offer WMA maps or boundary files, and onX and Google Earth
+                export them too (KML, KMZ, GPX or GeoJSON).
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Icon name="directions_walk" className="text-forest" />
+              <span>
+                <strong>Walk the edge</strong> of the part you hunt, dropping
+                corners or tracing as you go.
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <Icon name="touch_app" className="text-forest" />
+              <span>
+                <strong>Tap the corners</strong> on the satellite map. Rough is
+                fine.
+              </span>
+            </li>
+          </ul>
+          <button
+            className="btn-primary w-full"
+            onClick={() => setStep("roster")}
+          >
+            Skip: just mark coveys <Icon name="arrow_forward" />
+          </button>
+          <a href="/boundaries?setup=1" className="btn-secondary w-full">
+            <Icon name="polyline" /> Outline it now
+          </a>
+        </div>
+      )}
+
+      {step === "outline" && !hunter && (
         <div className="card space-y-4">
           <p className="text-sm text-bark">
             Now draw {values.name.trim() || "the property"}&apos;s boundary. It
@@ -416,6 +534,37 @@ export default function Onboarding() {
               <strong>Scout</strong> to find where the coveys are first.
             </p>
           )}
+          {hunter && myDogs.length > 0 && (
+            <div className="space-y-1">
+              <span className="label">Bring your dogs</span>
+              <ul className="space-y-1">
+                {myDogs.map((d) => (
+                  <li key={d.id}>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={bring.has(d.id)}
+                        onChange={(e) =>
+                          setBring((cur) => {
+                            const n = new Set(cur);
+                            if (e.target.checked) n.add(d.id);
+                            else n.delete(d.id);
+                            return n;
+                          })
+                        }
+                      />
+                      <span className="font-medium">{d.name}</span>
+                      <span className="text-xs text-bark">· {d.kennel}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <span className="block text-xs text-bark">
+                They keep one record in their kennel, wherever they hunt. Add
+                any others below.
+              </span>
+            </div>
+          )}
           {!hunter && (
             <QuickList
               label="Courses"
@@ -425,21 +574,25 @@ export default function Onboarding() {
               onRemove={(i) => setCourses((l) => l.filter((_, j) => j !== i))}
             />
           )}
-          <label className="block">
-            <span className="label">Your kennel&apos;s name</span>
-            <input
-              className="input"
-              value={kennelName}
-              maxLength={120}
-              onChange={(e) => setKennelName(e.target.value)}
-              placeholder="e.g. Pine Hill Kennel"
-            />
-            <span className="mt-1 block text-xs text-bark">
-              Your dogs live in your kennel, not on the land, so each dog keeps
-              one record wherever it hunts. Career stats are visible to your
-              kennel only.
-            </span>
-          </label>
+          {!(hunter && myDogs.length > 0) && (
+            <label className="block">
+              <span className="label">Your kennel&apos;s name</span>
+              <input
+                className="input"
+                value={kennelName}
+                maxLength={120}
+                onChange={(e) => setKennelName(e.target.value)}
+                placeholder={
+                  hunter ? "e.g. Rumph Kennel" : "e.g. Pine Hill Kennel"
+                }
+              />
+              <span className="mt-1 block text-xs text-bark">
+                {hunter
+                  ? "Named after you, not the land: your dogs keep one record wherever you hunt. Career stats are visible to your kennel only."
+                  : "Your dogs live in your kennel, not on the land, so each dog keeps one record wherever it hunts. Career stats are visible to your kennel only."}
+              </span>
+            </label>
+          )}
           <QuickList
             label="Dogs"
             placeholder="e.g. Belle"

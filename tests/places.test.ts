@@ -66,3 +66,12 @@ test("coaching doesn't ask hunters to outline or draw courses", () => {
   assert.equal(stepDone("roster", t), true);
   assert.equal(stepDone("outline", { ...t, hunter: false }), false);
 });
+
+test("a hunter's kennel is named after them", async () => {
+  const { personalKennel } = await import("../lib/places.ts");
+  assert.equal(personalKennel("Mark A. Rumph"), "Rumph Kennel");
+  assert.equal(personalKennel("D. French Slaughter"), "Slaughter Kennel");
+  assert.equal(personalKennel("John Smith Jr."), "Smith Kennel");
+  assert.equal(personalKennel(""), "My Kennel");
+  assert.equal(personalKennel(null), "My Kennel");
+});
