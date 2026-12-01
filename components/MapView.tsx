@@ -87,6 +87,8 @@ interface Props {
   tracks?: MapTrack[];
   /** Covey / contact legend (not useful on the boundaries screen). */
   showLegend?: boolean;
+  /** Label on the re-center button ("Property"; "Center" on public land and leases). */
+  homeLabel?: string;
   /** Zoom to these points ([lat, lng]) instead of the whole property (e.g. one parcel). */
   focus?: [number, number][];
   /** Extra controls drawn over the map (bottom-left). */
@@ -155,6 +157,7 @@ export default function MapView({
   tracks = [],
   focus,
   showLegend = true,
+  homeLabel = "Property",
   overlay,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -441,9 +444,9 @@ export default function MapView({
             type="button"
             onClick={centerOnProperty}
             className="flex items-center gap-1 rounded-xl bg-white/95 px-3 py-2 text-xs font-semibold text-ink shadow"
-            aria-label="Center on property"
+            aria-label={`Center on ${homeLabel.toLowerCase()}`}
           >
-            <span className="material-symbols-outlined text-[18px] text-forest">home_pin</span> Property
+            <span className="material-symbols-outlined text-[18px] text-forest">home_pin</span> {homeLabel}
           </button>
         )}
         <button
