@@ -131,6 +131,8 @@ interface Props {
   showLegend?: boolean;
   /** Where the map opens when there's nothing to center on (default: south Georgia, zoom 11). */
   startView?: { center: [number, number]; zoom: number };
+  /** false: never move the map on its own after it opens (pickers, where taps add the only point). */
+  autoFit?: boolean;
   /** Label on the re-center button ("Property"; "Center" on public land and leases). */
   homeLabel?: string;
   /** Zoom to these points ([lat, lng]) instead of the whole property (e.g. one parcel). */
@@ -203,6 +205,7 @@ export default function MapView({
   showLegend = true,
   homeLabel = "Property",
   startView,
+  autoFit = true,
   overlay,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -211,6 +214,7 @@ export default function MapView({
   const marksLayer = useRef<L.LayerGroup | null>(null);
   const meLayer = useRef<L.CircleMarker | null>(null);
   const fittedFor = useRef<string | null>(null);
+  const emptyFor = useRef<string | null>(null);
   const readyRef = useRef(false);
   const baseLayer = useRef<L.LayerGroup | null>(null);
   const [basemap, setBasemap] = useState<BasemapId>("satellite");
@@ -248,6 +252,7 @@ export default function MapView({
     tracks,
     focus,
     startView,
+    autoFit,
   });
   latest.current = {
     marks,
@@ -263,6 +268,7 @@ export default function MapView({
     tracks,
     focus,
     startView,
+    autoFit,
   };
   const pointsRef = useRef<L.LatLngExpression[]>([]);
   const areaPointsRef = useRef<L.LatLngExpression[]>([]);
@@ -471,6 +477,13 @@ export default function MapView({
     // Auto-center once per fitKey on the property: its marks, else its saved center.
     // Only fall back to the user's GPS when the property has no location set.
     const key = fitKey ?? "default";
+    // A picker: its saved center (or the starting view) once, then the map stays where the person puts it.
+    if (!latest.current.autoFit && fittedFor.current !== key) {
+      const v = latest.current.startView;
+      if (home) map.setView([home.lat, home.lng], 15);
+      else map.setView(v?.center ?? DEFAULT_CENTER, v?.zoom ?? 11);
+      fittedFor.current = key;
+    }
     if (fittedFor.current !== key) {
       if (pts.length > 0 || areaPts.length > 0 || home) {
         centerOnProperty();
@@ -478,9 +491,11 @@ export default function MapView({
       } else if (fix) {
         map.setView([fix.lat, fix.lng], 16);
         fittedFor.current = key;
-      } else {
+      } else if (emptyFor.current !== key) {
+        // Nothing to center on yet: set the starting view once. Taps (drawing, picking) must not snap it back.
         const v = latest.current.startView;
         map.setView(v?.center ?? DEFAULT_CENTER, v?.zoom ?? 11);
+        emptyFor.current = key;
       }
     }
   };

@@ -713,6 +713,7 @@ export default function BoundariesPage() {
           courseName={courseName}
           dogName={dogName}
           home={home}
+          startView={home ? undefined : { center: [34.5, -86.5], zoom: 5 }}
           areas={areas}
           draft={drawing ? draft : undefined}
           fix={liveFix}
