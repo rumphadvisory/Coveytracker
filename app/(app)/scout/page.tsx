@@ -1,5 +1,6 @@
 "use client";
 
+import { isHunterPlace } from "@/lib/places";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -349,7 +350,7 @@ export default function ScoutPage() {
             </div>
             {scouted.length === 0 ? (
               <p className="px-4 py-6 text-center text-sm text-bark">
-                Walk the property and tap <strong>Covey</strong> or <strong>Habitat note</strong> where you are. The spot is
+                Walk the ground and tap <strong>Covey</strong> or <strong>Habitat note</strong> where you are. The spot is
                 taken from your GPS when you tap.
               </p>
             ) : (
@@ -401,6 +402,7 @@ export default function ScoutPage() {
       {tab === "map" && (
         <>
           <MapView
+            homeLabel={isHunterPlace(property) ? "Center" : undefined}
             className="h-[calc(100dvh-340px)] min-h-[340px]"
             marks={coveys}
             extraPoints={notePoints}

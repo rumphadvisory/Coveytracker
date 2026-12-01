@@ -1,5 +1,6 @@
 "use client";
 
+import { isHunterPlace } from "@/lib/places";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import Icon from "@/components/Icon";
@@ -251,6 +252,7 @@ export default function MapPage() {
       )}
 
       <MapView
+        homeLabel={isHunterPlace(property) ? "Center" : undefined}
         className="h-[calc(100dvh-330px)] min-h-[320px] md:h-[calc(100dvh-240px)]"
         marks={markLayer}
         extraPoints={points}
