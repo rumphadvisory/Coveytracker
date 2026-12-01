@@ -83,6 +83,9 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
             <p className="text-sm text-bark">
               We sent an 8-digit code to <strong>{email}</strong>. Open your email, then type the code here.
             </p>
+            <p className="mt-1 text-xs text-bark">
+              Not in your inbox? Check <strong>Promotions</strong> or <strong>Spam</strong>, and use only the newest email.
+            </p>
           </div>
         </div>
         {inApp ? (
@@ -93,7 +96,6 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
         ) : (
           <p className="rounded-xl bg-sand p-3 text-xs text-bark">
             Or tap <strong>Sign in</strong> in the email on this device. Use one or the other: each email works once.
-            Didn&apos;t get it? Check spam, and use only the newest email.
           </p>
         )}
         <div>
