@@ -143,7 +143,7 @@ export function coachMessage(id: CoachStepId | "quiet", t: Tester): CoachMessage
       return {
         text: `${hi} your CoveyTracker beta invite is waiting. On your phone, open coveytracker.com, tap Beta sign-in, enter ${t.email ?? "your email"} and type the 8-digit code we email you. Setup takes about 5 minutes.`,
         subject: "Your CoveyTracker invite is waiting",
-        body: `${hi}\n\nYour CoveyTracker beta invite is ready whenever you are.\n\n1. On your phone, open coveytracker.com and tap Beta sign-in.\n2. Enter ${t.email ?? "your email"}. We'll email you a 8-digit code: type it in. No password.\n3. The app walks you through setting up your property in about 5 minutes.\n4. Add it to your home screen (Safari: Share, then Add to Home Screen) so it works like an app, even with no signal.${end}`,
+        body: `${hi}\n\nYour CoveyTracker beta invite is ready whenever you are.\n\n1. On your phone, open coveytracker.com and tap Beta sign-in.\n2. Enter ${t.email ?? "your email"}. We'll email you an 8-digit code: type it in. No password.\n3. The app walks you through setting up your property in about 5 minutes.\n4. Add it to your home screen (Safari: Share, then Add to Home Screen) so it works like an app, even with no signal.${end}`,
       };
     case "outline":
       return {

@@ -640,6 +640,7 @@ export default function MapView({
         {(Object.keys(BASEMAPS) as BasemapId[]).map((id) => (
           <button
             key={id}
+            type="button"
             role="radio"
             aria-checked={basemap === id}
             onClick={() => chooseBasemap(id)}

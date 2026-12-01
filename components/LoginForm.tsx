@@ -81,7 +81,7 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
           <div>
             <h2 className="h-section">Check your email</h2>
             <p className="text-sm text-bark">
-              We sent a 8-digit code to <strong>{email}</strong>. Open your email, then type the code here.
+              We sent an 8-digit code to <strong>{email}</strong>. Open your email, then type the code here.
             </p>
           </div>
         </div>
@@ -126,7 +126,7 @@ export default function LoginForm({ next, initialError }: { next?: string; initi
   return (
     <form onSubmit={sendLink} className="space-y-3">
       <h2 className="h-section">Sign in</h2>
-      <p className="text-sm text-bark">No password needed. We&apos;ll email you a 8-digit code{inApp ? "" : " and a sign-in button"}.</p>
+      <p className="text-sm text-bark">No password needed. We&apos;ll email you an 8-digit code{inApp ? "" : " and a sign-in button"}.</p>
       <div>
         <label className="label" htmlFor="email">
           Email

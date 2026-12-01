@@ -33,7 +33,7 @@ export const FAQ: FaqSection[] = [
       {
         id: "join",
         q: "How do I get access?",
-        a: "CoveyTracker is invite-only during the beta. Join the free beta on the home page and we'll be in touch. If someone on your plantation already uses it, ask them to invite you in Manage → Team, then sign in with that exact email: you'll get a 8-digit code and land on their property.",
+        a: "CoveyTracker is invite-only during the beta. Join the free beta on the home page and we'll be in touch. If someone on your plantation already uses it, ask them to invite you in Manage → Team, then sign in with that exact email: you'll get an 8-digit code and land on their property.",
         href: "/#waitlist",
         linkText: "Join the free beta",
       },
@@ -45,7 +45,7 @@ export const FAQ: FaqSection[] = [
       {
         id: "signin",
         q: "How do I sign in? There's no password.",
-        a: "Enter your email and we send you a sign-in email with a link and a 8-digit code. Use one or the other: each email works once, and tapping the link uses up the code. On the home-screen app, always type the 8-digit code: links in email open your browser, not the app. If you ask for another email, only the newest one works.",
+        a: "Enter your email and we send you a sign-in email with a link and an 8-digit code. Use one or the other: each email works once, and tapping the link uses up the code. On the home-screen app, always type the 8-digit code: links in email open your browser, not the app. If you ask for another email, only the newest one works.",
         href: "/login",
         linkText: "Sign in",
       },

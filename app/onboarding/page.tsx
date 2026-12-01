@@ -83,6 +83,8 @@ export default function Onboarding() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("kind");
   const [kind, setKind] = useState<PlaceKind>("property");
+  // The kind the place was saved with (going back and changing it updates the place).
+  const [savedKind, setSavedKind] = useState<PlaceKind>("property");
   const hunter = isHunterPlace({ kind });
   const [values, setValues] = useState<PropertyValues>({
     name: "",
@@ -129,6 +131,7 @@ export default function Onboarding() {
           setPropertyId(p.id);
           setValues((v) => ({ ...v, name: p.name }));
           setKind(placeKind(p));
+          setSavedKind(placeKind(p));
           setKennelName(
             isHunterPlace(p)
               ? personalKennel(await betaName())
@@ -202,6 +205,22 @@ export default function Onboarding() {
     if (bad) return setError(bad);
     setBusy(true);
     setError(null);
+    // Came back to this step after creating the place: update it instead of making a second one.
+    if (propertyId) {
+      const { error } = await sb
+        .from("properties")
+        .update({
+          name: values.name.trim(),
+          lat: parseCoord(values.lat, 90),
+          lng: parseCoord(values.lng, 180),
+          ...(kind !== savedKind ? { kind } : {}),
+        })
+        .eq("id", propertyId);
+      setBusy(false);
+      if (error) return setError(error.message);
+      setSavedKind(kind);
+      return setStep("outline");
+    }
     const { data: auth } = await sb.auth.getUser();
     const { data, error } = await sb
       .from("properties")
@@ -218,6 +237,7 @@ export default function Onboarding() {
     setBusy(false);
     if (error) return setError(error.message);
     setPropertyId(data.id);
+    setSavedKind(kind);
     setKennelName(
       hunter ? personalKennel(myName) : `${values.name.trim()} Kennel`,
     );
@@ -269,6 +289,9 @@ export default function Onboarding() {
             .update({ name: name.slice(0, 120) })
             .eq("id", prop.kennel_id);
       }
+      // Saved: clear the lists so coming back to this step doesn't add them twice.
+      setCourses([]);
+      setDogs([]);
       setStep("team");
     } catch (e) {
       setError(errorMessage(e));
@@ -469,6 +492,13 @@ export default function Onboarding() {
           <a href="/boundaries?setup=1" className="btn-secondary w-full">
             <Icon name="polyline" /> Outline it now
           </a>
+          <button
+            type="button"
+            className="btn-ghost w-full"
+            onClick={() => (setError(null), setStep("property"))}
+          >
+            <Icon name="arrow_back" /> Back
+          </button>
         </div>
       )}
 
@@ -509,6 +539,13 @@ export default function Onboarding() {
             onClick={() => setStep("roster")}
           >
             Skip for now <Icon name="arrow_forward" />
+          </button>
+          <button
+            type="button"
+            className="btn-ghost w-full"
+            onClick={() => (setError(null), setStep("property"))}
+          >
+            <Icon name="arrow_back" /> Back
           </button>
           <p className="text-xs text-bark">
             Several separate tracts? Outline them all: each one becomes a parcel
@@ -612,6 +649,13 @@ export default function Onboarding() {
             {courses.length || dogs.length ? "Save & continue" : "Continue"}{" "}
             <Icon name="arrow_forward" />
           </button>
+          <button
+            type="button"
+            className="btn-ghost w-full"
+            onClick={() => (setError(null), setStep("outline"))}
+          >
+            <Icon name="arrow_back" /> Back
+          </button>
         </div>
       )}
 
@@ -695,6 +739,13 @@ export default function Onboarding() {
           >
             <Icon name="check_circle" />{" "}
             {invited.length ? "Done: go to Home" : "Skip for now: go to Home"}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost w-full"
+            onClick={() => (setError(null), setStep("roster"))}
+          >
+            <Icon name="arrow_back" /> Back
           </button>
           <p className="text-center text-xs text-bark">
             Home has a short checklist for the rest:{" "}
