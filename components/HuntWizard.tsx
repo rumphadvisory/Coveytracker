@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { bagLimit, bagStatus } from "@/lib/bag";
 import { errorMessage } from "@/lib/data";
 import { enqueue, insertOp, updateOp, type Op } from "@/lib/outbox";
 import { clearSession, contactsByDog, sessionHours, type FieldSession } from "@/lib/fieldSession";
@@ -117,6 +118,8 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
 
   const totalCoveysSeen = form.coveys_pointed + form.coveys_flushed_wild;
   const totalAdult = form.total_birds_cocks + form.total_birds_hens;
+  const bag = useMemo(() => bagLimit(property, form.date || todayISO()), [property, form.date]);
+  const bagged = bag ? bagStatus(totalAdult + form.total_birds_juvenile, bag.limit) : null;
   const totalContacts = form.dogs.reduce((a, d) => a + d.contacts, 0);
   const season = seasonForDate(form.date);
 
@@ -349,6 +352,19 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
               <NumberField label="Juvenile" value={form.total_birds_juvenile} onChange={(n) => set("total_birds_juvenile", Math.round(n))} />
             </div>
             <AutoCalc label="Total adult birds" value={totalAdult} formula="cocks + hens" />
+            {bag && bagged && (
+              <p className={`rounded-xl border p-2 text-xs ${bagged.over ? "border-amber-300 bg-amber-50 text-amber-900" : "border-line bg-white text-bark"}`}>
+                <Icon name="rule" className="mr-1 align-middle text-[16px]" />
+                Daily bag limit in {bag.stateName}: {bag.limit} quail per hunter.{" "}
+                {bagged.over
+                  ? `${bagged.birds} birds is more than one hunter's limit. Fine if several guns shared the hunt; check the count otherwise.`
+                  : bagged.atLimit
+                    ? "That's a full limit for one hunter."
+                    : bagged.birds > 0
+                      ? `${bagged.left} left for one hunter.`
+                      : ""}
+              </p>
+            )}
           </>
         )}
 

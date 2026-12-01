@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "@/components/Icon";
+import { PLACE_KINDS, type PlaceKind } from "@/lib/places";
 import { TOPICS } from "@/components/ContactForm";
 import {
   accountSummaries,
@@ -89,7 +90,7 @@ function AdminApp() {
       });
     try {
       const [properties, members, invites, users, courses, dogs, hunts, marks, counts, events, tickets, waitlist, admins, coachingSent] = await Promise.all([
-        q<AdminProperty[]>(sb.from("properties").select("id,name,lat,lng,boundary,hunting_season,owner_id,created_at").limit(5000)),
+        q<AdminProperty[]>(sb.from("properties").select("*").limit(5000)),
         q<AdminMember[]>(sb.from("property_members").select("property_id,user_id,role").limit(20000)),
         q<Data["invites"]>(sb.from("property_invites").select("property_id,email,role").limit(5000)),
         q<AdminUser[]>(sb.rpc("admin_users")),
@@ -614,7 +615,14 @@ function AccountsTab({ accounts, open }: { accounts: ReturnType<typeof accountSu
             <button onClick={() => open(a.id)} className="card block w-full p-3 text-left hover:border-forest/40">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{a.name}</div>
+                  <div className="truncate font-semibold">
+                    {a.name}
+                    {a.kind !== "property" && (
+                      <span className="ml-1.5 rounded-full bg-sand-dark px-2 py-0.5 text-[11px] font-semibold text-bark">
+                        {PLACE_KINDS[a.kind as PlaceKind]?.short ?? a.kind}
+                      </span>
+                    )}
+                  </div>
                   <div className="truncate text-xs text-bark">{a.ownerEmail ?? "owner unknown"}</div>
                 </div>
                 <span className="text-xs text-bark">{a.lastActivity ? `active ${when(a.lastActivity)}` : "no activity"}</span>

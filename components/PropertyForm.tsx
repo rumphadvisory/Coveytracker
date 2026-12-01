@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { getPosition } from "@/lib/gps";
 import { errorMessage } from "@/lib/data";
-import { formatCoordinate, parseCoordinate, parsePair, suspectMissingWest, type Axis } from "@/lib/coords";
+import {
+  formatCoordinate,
+  parseCoordinate,
+  parsePair,
+  suspectMissingWest,
+  type Axis,
+} from "@/lib/coords";
 import Icon from "./Icon";
 
 export interface PropertyValues {
@@ -19,8 +25,10 @@ export function parseCoord(v: string, max: number): number | null {
 /** Message for coordinates that were typed but can't be read (blank is allowed). */
 export function coordsError(values: PropertyValues): string | null {
   const bad: string[] = [];
-  if (values.lat.trim() && parseCoordinate(values.lat, "lat") == null) bad.push("latitude");
-  if (values.lng.trim() && parseCoordinate(values.lng, "lng") == null) bad.push("longitude");
+  if (values.lat.trim() && parseCoordinate(values.lat, "lat") == null)
+    bad.push("latitude");
+  if (values.lng.trim() && parseCoordinate(values.lng, "lng") == null)
+    bad.push("longitude");
   if (!bad.length) return null;
   return `Couldn't read the ${bad.join(" and ")}. Try a form like 31.9466 N, 85.645 W, or paste from Google or Apple Maps.`;
 }
@@ -42,7 +50,8 @@ function CoordInput({
   const parsed = parseCoordinate(value, axis);
   const [pos, neg] = axis === "lat" ? ["N", "S"] : ["E", "W"];
   // Empty boxes show the US default (N / W).
-  const hemi = parsed == null ? (axis === "lat" ? pos : neg) : parsed < 0 ? neg : pos;
+  const hemi =
+    parsed == null ? (axis === "lat" ? pos : neg) : parsed < 0 ? neg : pos;
   const name = axis === "lat" ? "Latitude" : "Longitude";
 
   return (
@@ -84,10 +93,14 @@ export default function PropertyFields({
   values,
   onChange,
   disabled,
+  namePlaceholder,
+  nameLabel,
 }: {
   values: PropertyValues;
   onChange: (v: PropertyValues) => void;
   disabled?: boolean;
+  namePlaceholder?: string;
+  nameLabel?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -107,9 +120,14 @@ export default function PropertyFields({
       const text = await navigator.clipboard.readText();
       const pair = parsePair(text);
       if (pair) setPair(pair.lat, pair.lng);
-      else setErr(`The copied text doesn't look like coordinates: "${text.slice(0, 60)}"`);
+      else
+        setErr(
+          `The copied text doesn't look like coordinates: "${text.slice(0, 60)}"`,
+        );
     } catch {
-      setErr("This browser didn't allow pasting from the button. Press and hold in a box above and choose Paste.");
+      setErr(
+        "This browser didn't allow pasting from the button. Press and hold in a box above and choose Paste.",
+      );
     }
   }
 
@@ -130,14 +148,14 @@ export default function PropertyFields({
     <div className="space-y-3">
       <div>
         <label className="label" htmlFor="pname">
-          Property name
+          {nameLabel ?? "Property name"}
         </label>
         <input
           id="pname"
           className="input"
           required
           disabled={disabled}
-          placeholder="Longleaf Plantation"
+          placeholder={namePlaceholder ?? "Longleaf Plantation"}
           value={values.name}
           onChange={(e) => onChange({ ...values, name: e.target.value })}
         />
@@ -145,33 +163,67 @@ export default function PropertyFields({
       <div>
         <span className="label">Property center (for weather and maps)</span>
         <div className="grid grid-cols-2 gap-2">
-          <CoordInput axis="lat" value={values.lat} disabled={disabled} onChange={(lat) => onChange({ ...values, lat })} onPair={setPair} />
-          <CoordInput axis="lng" value={values.lng} disabled={disabled} onChange={(lng) => onChange({ ...values, lng })} onPair={setPair} />
+          <CoordInput
+            axis="lat"
+            value={values.lat}
+            disabled={disabled}
+            onChange={(lat) => onChange({ ...values, lat })}
+            onPair={setPair}
+          />
+          <CoordInput
+            axis="lng"
+            value={values.lng}
+            disabled={disabled}
+            onChange={(lng) => onChange({ ...values, lng })}
+            onPair={setPair}
+          />
         </div>
 
         {lat != null && lng != null && (
           <p className="mt-1 text-xs text-bark">
-            Reads as {formatCoordinate(lat, "lat")}, {formatCoordinate(lng, "lng")}
+            Reads as {formatCoordinate(lat, "lat")},{" "}
+            {formatCoordinate(lng, "lng")}
           </p>
         )}
         {west != null && !disabled && (
           <div className="mt-2 flex items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">
             <Icon name="warning" className="text-[18px]" />
-            <span className="flex-1">That longitude is east of Greenwich (Asia). US longitudes are West.</span>
-            <button type="button" className="btn-secondary min-h-0 px-2.5 py-1 text-xs" onClick={() => onChange({ ...values, lng: String(west) })}>
+            <span className="flex-1">
+              That longitude is east of Greenwich (Asia). US longitudes are
+              West.
+            </span>
+            <button
+              type="button"
+              className="btn-secondary min-h-0 px-2.5 py-1 text-xs"
+              onClick={() => onChange({ ...values, lng: String(west) })}
+            >
               Make it W
             </button>
           </div>
         )}
-        {unreadable && <p className="mt-1 text-xs text-red-700">{unreadable}</p>}
+        {unreadable && (
+          <p className="mt-1 text-xs text-red-700">{unreadable}</p>
+        )}
 
         {!disabled && (
           <div className="mt-1 flex flex-wrap gap-x-1">
-            <button type="button" className="btn-ghost text-xs" onClick={locate} disabled={busy}>
-              <Icon name={busy ? "progress_activity" : "my_location"} className={`text-[18px] ${busy ? "animate-spin" : ""}`} />
+            <button
+              type="button"
+              className="btn-ghost text-xs"
+              onClick={locate}
+              disabled={busy}
+            >
+              <Icon
+                name={busy ? "progress_activity" : "my_location"}
+                className={`text-[18px] ${busy ? "animate-spin" : ""}`}
+              />
               Use my current location
             </button>
-            <button type="button" className="btn-ghost text-xs" onClick={pasteFromMaps}>
+            <button
+              type="button"
+              className="btn-ghost text-xs"
+              onClick={pasteFromMaps}
+            >
               <Icon name="content_paste" className="text-[18px]" />
               Paste from Maps
             </button>
@@ -180,8 +232,9 @@ export default function PropertyFields({
         {err && <p className="text-xs text-red-700">{err}</p>}
         {!disabled && (
           <p className="mt-1 text-xs text-bark">
-            In Google or Apple Maps, press and hold on the property to drop a pin, copy its coordinates, then tap
-            Paste from Maps. You can also type them, e.g. 31.9466 N and 85.645 W.
+            In Google or Apple Maps, press and hold on the property to drop a
+            pin, copy its coordinates, then tap Paste from Maps. You can also
+            type them, e.g. 31.9466 N and 85.645 W.
           </p>
         )}
       </div>

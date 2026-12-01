@@ -71,6 +71,8 @@ lib/
   tracks.ts             # Garmin/GPX dog tracks: parse, trim to hunt date, thin, stats, match dog, position at time
   scouting.ts           # Scout categories, covey hotspots, unscouted share, development plan + plain-text copy
   report.ts             # Report windows, KPIs vs last year, courses/harvest/dogs/population, outlook, YOY + text/CSV
+  places.ts             # Place kinds (property/public_land/lease/preserve), isHunterPlace, LAND_ONLY_PAGES, placeWords
+  bag.ts                # Daily bag limit for a place + date (split from regulations so the nav stays light)
   regulations.ts        # Quail seasons by state (hand-maintained, sourced; re-check each season), state from location, suggestions
   stateShapes.ts        # Simplified state outlines (us-atlas, public domain) for stateAt()
   parcels.ts            # Farm → parcels → courses: farmParcels (by parcel_id or outline), parcelAt, parcel ids, statuses
@@ -230,6 +232,13 @@ tests/                  # node:test unit tests for lib/ logic
 - Habitat work (`public.habitat_work`): one row per job (kind burn|mow|disc|food_plot|timber|herbicide|predator|water|other,
   status done|planned, date/season, acres, optional `area` (BoundaryShape[]), lat/lng, parcel_id, course_id). Inserts and
   "mark done" go through the outbox. Belongs to the land: merge_properties/split_parcel wrap `*_inner` and move it too.
+- Places and hunter mode (lib/places.ts): `properties.kind` property|public_land|lease|preserve (default property).
+  Public land and leases are hunter places: nav hides LAND_ONLY_PAGES (/counts, /habitat, /harvest), Conserve reads
+  "Scout", Manage says Place / Hunting group and hides Parcels + Combine (combine only within the same kind), Home drops
+  the harvest budget, management calendar and LAND_ACTIONS and shows the daily bag limit, setupSteps/coaching skip outline
+  and courses. Onboarding starts with a kind step; hunter places skip the outline. Only send `kind` on insert when it
+  isn't "property". Daily bag limit: lib/bag.ts `bagLimit(place, date)` from STATES (wild seasons only), shown in Log hunt.
+  `species` (default 'quail') on gps_marks, hunts, covey_counts readies future dove/waterfowl modules.
 - Print: app chrome (Nav header/bottom bar, QueueSync strip) is `print:hidden`; reports print cleanly to PDF.
 
 ## Commands

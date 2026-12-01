@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import FeedbackButton from "./FeedbackButton";
 import { useProperty } from "./PropertyProvider";
-import { SECTIONS, activeHref, sectionFor, sectionItems } from "@/lib/nav";
+import { SECTIONS, activeHref, sectionFor, sectionItems, sectionLabel } from "@/lib/nav";
+import { isHunterPlace } from "@/lib/places";
 import { SupportStrip } from "./SupportBanner";
 
 export default function Nav() {
@@ -31,7 +32,8 @@ export default function Nav() {
   }, [sb, user.id]);
   const section = sectionFor(path);
   const current = activeHref(path);
-  const tabs = sectionItems(section, isAdmin);
+  const hunter = isHunterPlace(property);
+  const tabs = sectionItems(section, isAdmin, hunter);
   // Keep the open sub-tab in view on phones, where the row scrolls sideways.
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -88,8 +90,8 @@ export default function Nav() {
                 sec.key === section.key ? "bg-forest text-white" : "text-bark hover:bg-sand"
               }`}
             >
-              <Icon name={sec.icon} className="text-[18px]" />
-              {sec.label}
+              <Icon name={hunter && sec.key === "conserve" ? "explore" : sec.icon} className="text-[18px]" />
+              {sectionLabel(sec, hunter)}
             </Link>
           ))}
         </nav>
@@ -97,7 +99,7 @@ export default function Nav() {
           <div className="border-t border-line/70">
             <div
               ref={tabsRef}
-              aria-label={`${section.label} pages`}
+              aria-label={`${sectionLabel(section, hunter)} pages`}
               role="navigation"
               className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible [&::-webkit-scrollbar]:hidden"
             >
@@ -135,8 +137,8 @@ export default function Nav() {
                 aria-current={on ? "true" : undefined}
                 className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-forest" : "text-bark"}`}
               >
-                <Icon name={sec.icon} fill={on} />
-                {sec.label}
+                <Icon name={hunter && sec.key === "conserve" ? "explore" : sec.icon} fill={on} />
+                {sectionLabel(sec, hunter)}
               </Link>
             );
           })}

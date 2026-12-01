@@ -35,6 +35,8 @@ export interface Tester {
   key: string;
   /** Owners run setup; team members (managers, handlers) only sign in, use it and get check-ins. */
   role: "owner" | "member";
+  /** Hunter place (public land or a lease): nothing to outline, courses and dogs optional. */
+  hunter?: boolean;
   /** Property id once they have one. */
   propertyId: string | null;
   propertyName: string | null;
@@ -75,9 +77,9 @@ export function stepDone(id: CoachStepId, t: Tester): boolean {
     case "signin":
       return t.signedIn && !!t.propertyId;
     case "outline":
-      return t.role === "member" || t.outlined;
+      return t.role === "member" || !!t.hunter || t.outlined;
     case "roster":
-      return t.role === "member" || (t.courses > 0 && t.coursesDrawn >= t.courses && t.dogs > 0);
+      return t.role === "member" || !!t.hunter || (t.courses > 0 && t.coursesDrawn >= t.courses && t.dogs > 0);
     case "first-use":
       return t.activity > 0;
     case "habits":
@@ -196,7 +198,7 @@ export interface SentRow {
  * people with an account but no property, and invited people who haven't signed up yet.
  */
 export function buildTesters(input: {
-  properties: { id: string; name: string; owner_id: string; created_at: string; boundary: { rings?: unknown[][] }[] | null }[];
+  properties: { id: string; name: string; owner_id: string; created_at: string; boundary: { rings?: unknown[][] }[] | null; kind?: string | null }[];
   members: { property_id: string; user_id: string; role?: string }[];
   users: { id: string; email: string; created_at?: string }[];
   courses: { property_id: string; boundary: unknown[] | null }[];
@@ -236,6 +238,7 @@ export function buildTesters(input: {
     testers.push({
       key: `p:${p.id}`,
       role: "owner",
+      hunter: p.kind === "public_land" || p.kind === "lease",
       propertyId: p.id,
       propertyName: p.name,
       email,
@@ -432,8 +435,9 @@ Deno.serve(async (req) => {
   };
   try {
     const [properties, members, users, courses, dogs, hunts, marks, counts, waitlist, sent, admins] = await Promise.all([
-      q<{ id: string; name: string; owner_id: string; created_at: string; boundary: { rings?: unknown[][] }[] | null }[]>(
-        admin.from("properties").select("id,name,owner_id,created_at,boundary").limit(5000),
+      q<{ id: string; name: string; owner_id: string; created_at: string; boundary: { rings?: unknown[][] }[] | null; kind?: string | null }[]>(
+        // "*" so it works before and after the places migration (kind).
+        admin.from("properties").select("*").limit(5000),
       ),
       q<{ property_id: string; user_id: string; role: string }[]>(admin.from("property_members").select("property_id,user_id,role").limit(20000)),
       listUsers(),

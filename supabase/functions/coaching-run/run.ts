@@ -100,8 +100,9 @@ Deno.serve(async (req) => {
   };
   try {
     const [properties, members, users, courses, dogs, hunts, marks, counts, waitlist, sent, admins] = await Promise.all([
-      q<{ id: string; name: string; owner_id: string; created_at: string; boundary: { rings?: unknown[][] }[] | null }[]>(
-        admin.from("properties").select("id,name,owner_id,created_at,boundary").limit(5000),
+      q<{ id: string; name: string; owner_id: string; created_at: string; boundary: { rings?: unknown[][] }[] | null; kind?: string | null }[]>(
+        // "*" so it works before and after the places migration (kind).
+        admin.from("properties").select("*").limit(5000),
       ),
       q<{ property_id: string; user_id: string; role: string }[]>(admin.from("property_members").select("property_id,user_id,role").limit(20000)),
       listUsers(),

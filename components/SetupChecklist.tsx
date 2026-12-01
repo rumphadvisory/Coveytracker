@@ -6,6 +6,7 @@ import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
 import { loadRecord } from "@/lib/offlineMaps";
 import { setupSteps } from "@/lib/setup";
+import { isHunterPlace } from "@/lib/places";
 
 /** "Get set up" card on Home for owners and managers, until every step is done (or it's hidden). */
 export default function SetupChecklist({ seasonConfirmed, onSeason }: { seasonConfirmed: boolean; onSeason: () => void }) {
@@ -50,6 +51,7 @@ export default function SetupChecklist({ seasonConfirmed, onSeason }: { seasonCo
     seasonConfirmed,
     teamSize,
     offlineSaved,
+    hunter: isHunterPlace(property),
   });
   const done = steps.filter((s) => s.done).length;
   if (done === steps.length) return null;

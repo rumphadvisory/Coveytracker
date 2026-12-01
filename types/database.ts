@@ -42,6 +42,8 @@ export type PropertyRow = {
   hunting_season?: HuntingSeason | null;
   /** The property's home kennel (its own dogs). */
   kennel_id?: string | null;
+  /** What this place is to its people: owned/managed land, or a hunter place (lib/places.ts). */
+  kind?: "property" | "public_land" | "lease" | "preserve";
   owner_id: string;
   created_at: string;
 }
@@ -97,6 +99,8 @@ export type CourseRow = {
 }
 
 export type HuntRow = {
+  /** Species (default "quail"; future modules add others). */
+  species?: string;
   id: string;
   property_id: string;
   date: string;
@@ -134,6 +138,8 @@ export type DogRunRow = {
 }
 
 export type GpsMarkRow = {
+  /** Species (default "quail"; future modules add others). */
+  species?: string;
   id: string;
   property_id: string;
   hunt_id: string | null;
@@ -154,6 +160,8 @@ export type GpsMarkRow = {
 }
 
 export type CoveyCountRow = {
+  /** Species (default "quail"; future modules add others). */
+  species?: string;
   id: string;
   property_id: string;
   date: string;
