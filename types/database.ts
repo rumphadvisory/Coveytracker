@@ -357,6 +357,7 @@ export type Database = {
       end_support: { Args: { p_session: string }; Returns: undefined };
       admin_users: { Args: Record<PropertyKey, never>; Returns: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] };
       member_role: { Args: { p_property: string }; Returns: string | null };
+      my_beta_name: { Args: Record<string, never>; Returns: string | null };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

@@ -101,7 +101,7 @@ export default function InstallBanner() {
           <li className="flex items-center gap-2">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-forest text-xs font-bold text-white">3</span>
             <span>
-              Open CoveyTracker from the new icon and sign in with the <strong>6-digit code</strong> from your email (the email
+              Open CoveyTracker from the new icon and sign in with the <strong>8-digit code</strong> from your email (the email
               link opens Safari instead).
             </span>
           </li>

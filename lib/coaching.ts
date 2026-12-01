@@ -141,9 +141,9 @@ export function coachMessage(id: CoachStepId | "quiet", t: Tester): CoachMessage
           body: `${hi}\n\nYou're signed in to CoveyTracker, but your property isn't set up yet. Open the app (coveytracker.com, or the icon on your home screen) and it walks you through it in about 5 minutes:\n\n1. Name the property and set its location.\n2. Outline the boundary: upload a file from onX or Google Earth, walk it, or tap the corners on the map.\n3. Add your courses and dogs.\n\nWould you rather I set it up with you? Reply with a good time for a quick call.${end}`,
         };
       return {
-        text: `${hi} your CoveyTracker beta invite is waiting. On your phone, open coveytracker.com, tap Beta sign-in, enter ${t.email ?? "your email"} and type the 6-digit code we email you. Setup takes about 5 minutes.`,
+        text: `${hi} your CoveyTracker beta invite is waiting. On your phone, open coveytracker.com, tap Beta sign-in, enter ${t.email ?? "your email"} and type the 8-digit code we email you. Setup takes about 5 minutes.`,
         subject: "Your CoveyTracker invite is waiting",
-        body: `${hi}\n\nYour CoveyTracker beta invite is ready whenever you are.\n\n1. On your phone, open coveytracker.com and tap Beta sign-in.\n2. Enter ${t.email ?? "your email"}. We'll email you a 6-digit code: type it in. No password.\n3. The app walks you through setting up your property in about 5 minutes.\n4. Add it to your home screen (Safari: Share, then Add to Home Screen) so it works like an app, even with no signal.${end}`,
+        body: `${hi}\n\nYour CoveyTracker beta invite is ready whenever you are.\n\n1. On your phone, open coveytracker.com and tap Beta sign-in.\n2. Enter ${t.email ?? "your email"}. We'll email you a 8-digit code: type it in. No password.\n3. The app walks you through setting up your property in about 5 minutes.\n4. Add it to your home screen (Safari: Share, then Add to Home Screen) so it works like an app, even with no signal.${end}`,
       };
     case "outline":
       return {

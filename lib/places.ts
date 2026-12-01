@@ -5,21 +5,48 @@
 
 export type PlaceKind = "property" | "public_land" | "lease" | "preserve";
 
-export const PLACE_KINDS: Record<PlaceKind, { label: string; short: string; icon: string; hint: string }> = {
-  property: { label: "Land I own or manage", short: "Property", icon: "home_work", hint: "A plantation, farm or private ground you manage for quail." },
-  public_land: { label: "Public land I hunt", short: "Public land", icon: "forest", hint: "A WMA, national forest or other public area." },
-  lease: { label: "A lease or a friend's land", short: "Lease or guest", icon: "key", hint: "Ground you hunt but don't manage." },
-  preserve: { label: "A shooting preserve", short: "Preserve", icon: "storefront", hint: "Licensed preserve with released birds." },
+export const PLACE_KINDS: Record<
+  PlaceKind,
+  { label: string; short: string; icon: string; hint: string }
+> = {
+  property: {
+    label: "Land I own or manage",
+    short: "Property",
+    icon: "home_work",
+    hint: "A plantation, farm or private ground you manage for quail.",
+  },
+  public_land: {
+    label: "Public land I hunt",
+    short: "Public land",
+    icon: "forest",
+    hint: "A WMA, national forest or other public area.",
+  },
+  lease: {
+    label: "A lease or a friend's land",
+    short: "Lease or guest",
+    icon: "key",
+    hint: "Ground you hunt but don't manage.",
+  },
+  preserve: {
+    label: "A shooting preserve",
+    short: "Preserve",
+    icon: "storefront",
+    hint: "Licensed preserve with released birds.",
+  },
 };
 
 /** Kinds offered when setting up a place today (preserve reporting comes later). */
 export const SETUP_KINDS: PlaceKind[] = ["property", "public_land", "lease"];
 
-export const placeKind = (p: { kind?: string | null } | null | undefined): PlaceKind =>
+export const placeKind = (
+  p: { kind?: string | null } | null | undefined,
+): PlaceKind =>
   p?.kind && p.kind in PLACE_KINDS ? (p.kind as PlaceKind) : "property";
 
 /** Public land, leases and guest spots: hunting tools, no land management. */
-export const isHunterPlace = (p: { kind?: string | null } | null | undefined) => {
+export const isHunterPlace = (
+  p: { kind?: string | null } | null | undefined,
+) => {
   const k = placeKind(p);
   return k === "public_land" || k === "lease";
 };
@@ -37,4 +64,19 @@ export function placeWords(p: { kind?: string | null } | null | undefined) {
     Team: hunter ? "Hunting group" : "Team",
     conserve: hunter ? "Scout" : "Conserve",
   };
+}
+
+/**
+ * A hunter's kennel is theirs, not the land's: name it after them ("Rumph Kennel" from "Mark Rumph"),
+ * skipping initials and suffixes. Without a name: "My Kennel".
+ */
+export function personalKennel(fullName: string | null | undefined): string {
+  const parts = (fullName ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter((p) => p && !/^(jr|sr|ii|iii|iv)\.?$/i.test(p));
+  const last = parts.length
+    ? parts[parts.length - 1].replace(/[.,]+$/, "")
+    : "";
+  return last && !/^[A-Za-z]$/.test(last) ? `${last} Kennel` : "My Kennel";
 }

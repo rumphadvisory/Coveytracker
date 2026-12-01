@@ -31,7 +31,7 @@ function inviteHtml(first: string, email: string, note: string, from: string): s
     ${noteBlock}
     <table role="presentation" style="border-collapse:collapse;margin:0 0 18px">
       ${step(1, `On your phone, open <a href="${SITE}" style="color:#3d6e38;font-weight:bold">coveytracker.com</a> and tap <strong>Beta sign-in</strong>.`)}
-      ${step(2, `Enter <strong>${esc(email)}</strong>. We'll email you a 6-digit code: type it in. No password needed.`)}
+      ${step(2, `Enter <strong>${esc(email)}</strong>. We'll email you a 8-digit code: type it in. No password needed.`)}
       ${step(3, `Set up your property, courses and dogs. The app walks you through it in a few minutes.`)}
       ${step(4, `Add it to your home screen (Safari: Share → Add to Home Screen) so it opens like an app and works offline.`)}
     </table>
@@ -49,7 +49,7 @@ function inviteText(first: string, email: string, note: string, from: string): s
     "You're invited to the CoveyTracker beta.",
     note ? `\n${note}\n— ${from}\n` : "",
     "1. On your phone, open coveytracker.com and tap Beta sign-in.",
-    `2. Enter ${email}. We'll email you a 6-digit code: type it in.`,
+    `2. Enter ${email}. We'll email you a 8-digit code: type it in.`,
     "3. Set up your property, courses and dogs. The app walks you through it.",
     "4. Add it to your home screen so it opens like an app and works offline.",
     "",

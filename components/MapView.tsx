@@ -8,7 +8,12 @@ import { DEFAULT_CENTER, type Fix } from "@/lib/gps";
 import { OFFLINE_MAX_ZOOM, OFFLINE_STYLES } from "@/lib/tiles";
 import type { BoundaryShape, GpsMarkRow } from "@/types/database";
 
-export const MARK_COLORS = { covey: "#e76624", contact: "#257de0", me: "#3d6e38", count: "#7a5c2e" } as const;
+export const MARK_COLORS = {
+  covey: "#e76624",
+  contact: "#257de0",
+  me: "#3d6e38",
+  count: "#7a5c2e",
+} as const;
 
 // Base maps. All free and keyless. Hybrid = satellite with road and place-name overlays;
 // Topo = USGS topographic map (US coverage: contours, roads, streams, place names).
@@ -16,36 +21,73 @@ const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 const BASEMAPS = {
   satellite: {
     label: "Satellite",
-    layers: [{ url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, maxNativeZoom: 19 }],
+    layers: [
+      {
+        url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
+        maxNativeZoom: 19,
+      },
+    ],
     attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics",
   },
   hybrid: {
     label: "Hybrid",
     layers: [
-      { url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, maxNativeZoom: 19 },
-      { url: `${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`, maxNativeZoom: 19 },
-      { url: `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, maxNativeZoom: 19 },
+      {
+        url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
+        maxNativeZoom: 19,
+      },
+      {
+        url: `${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`,
+        maxNativeZoom: 19,
+      },
+      {
+        url: `${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`,
+        maxNativeZoom: 19,
+      },
     ],
-    attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics; roads &amp; labels &copy; Esri",
+    attribution:
+      "Imagery &copy; Esri, Maxar, Earthstar Geographics; roads &amp; labels &copy; Esri",
   },
   topo: {
     label: "Topo",
-    layers: [{ url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}", maxNativeZoom: 16 }],
+    layers: [
+      {
+        url: "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}",
+        maxNativeZoom: 16,
+      },
+    ],
     attribution: "USGS The National Map",
   },
 } as const;
 type BasemapId = keyof typeof BASEMAPS;
 
 const USGS = "USGS The National Map";
-type BasemapDef = { attribution: string; layers: readonly { url: string; maxNativeZoom: number }[] };
+type BasemapDef = {
+  attribution: string;
+  layers: readonly { url: string; maxNativeZoom: number }[];
+};
 /** What each choice shows with no signal: the public-domain USGS maps that can be saved offline. */
 const OFFLINE_FALLBACK: Record<BasemapId, BasemapDef> = {
-  satellite: { attribution: USGS, layers: [{ url: OFFLINE_STYLES.aerial.url, maxNativeZoom: OFFLINE_MAX_ZOOM }] },
-  hybrid: { attribution: USGS, layers: [{ url: OFFLINE_STYLES.aerial.url, maxNativeZoom: OFFLINE_MAX_ZOOM }] },
-  topo: { attribution: USGS, layers: [{ url: OFFLINE_STYLES.topo.url, maxNativeZoom: OFFLINE_MAX_ZOOM }] },
+  satellite: {
+    attribution: USGS,
+    layers: [
+      { url: OFFLINE_STYLES.aerial.url, maxNativeZoom: OFFLINE_MAX_ZOOM },
+    ],
+  },
+  hybrid: {
+    attribution: USGS,
+    layers: [
+      { url: OFFLINE_STYLES.aerial.url, maxNativeZoom: OFFLINE_MAX_ZOOM },
+    ],
+  },
+  topo: {
+    attribution: USGS,
+    layers: [{ url: OFFLINE_STYLES.topo.url, maxNativeZoom: OFFLINE_MAX_ZOOM }],
+  },
 };
 
-const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+const isOffline = () =>
+  typeof navigator !== "undefined" && navigator.onLine === false;
 const BASEMAP_KEY = "ct:mapLayer";
 
 function readBasemap(): BasemapId {
@@ -87,6 +129,8 @@ interface Props {
   tracks?: MapTrack[];
   /** Covey / contact legend (not useful on the boundaries screen). */
   showLegend?: boolean;
+  /** Where the map opens when there's nothing to center on (default: south Georgia, zoom 11). */
+  startView?: { center: [number, number]; zoom: number };
   /** Label on the re-center button ("Property"; "Center" on public land and leases). */
   homeLabel?: string;
   /** Zoom to these points ([lat, lng]) instead of the whole property (e.g. one parcel). */
@@ -158,6 +202,7 @@ export default function MapView({
   focus,
   showLegend = true,
   homeLabel = "Property",
+  startView,
   overlay,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -189,8 +234,36 @@ export default function MapView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const latest = useRef({ marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks, focus });
-  latest.current = { marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, onMapClick, tracks, focus };
+  const latest = useRef({
+    marks,
+    fix,
+    extraPoints,
+    courseName,
+    dogName,
+    fitKey,
+    home,
+    areas,
+    draft,
+    onMapClick,
+    tracks,
+    focus,
+    startView,
+  });
+  latest.current = {
+    marks,
+    fix,
+    extraPoints,
+    courseName,
+    dogName,
+    fitKey,
+    home,
+    areas,
+    draft,
+    onMapClick,
+    tracks,
+    focus,
+    startView,
+  };
   const pointsRef = useRef<L.LatLngExpression[]>([]);
   const areaPointsRef = useRef<L.LatLngExpression[]>([]);
   const areasLayer = useRef<L.LayerGroup | null>(null);
@@ -200,7 +273,18 @@ export default function MapView({
     const Lf = leafletRef.current;
     const map = mapRef.current;
     if (!Lf || !map || !marksLayer.current) return;
-    const { marks, fix, extraPoints, courseName, dogName, fitKey, home, areas, draft, tracks } = latest.current;
+    const {
+      marks,
+      fix,
+      extraPoints,
+      courseName,
+      dogName,
+      fitKey,
+      home,
+      areas,
+      draft,
+      tracks,
+    } = latest.current;
 
     // Outlined areas, under the marks.
     const areaPts: L.LatLngExpression[] = [];
@@ -209,47 +293,95 @@ export default function MapView({
       for (const a of areas) {
         for (const shp of a.shapes) {
           if (!shp.rings?.[0]?.length) continue; // a parcel named but not outlined yet
-          const rings = shp.rings.map((r) => r.map(([lng, lat]) => [lat, lng] as [number, number]));
+          const rings = shp.rings.map((r) =>
+            r.map(([lng, lat]) => [lat, lng] as [number, number]),
+          );
           rings[0]?.forEach((p) => areaPts.push(p));
           const poly = Lf.polygon(rings, {
             color: a.color,
             weight: a.kind === "property" ? 4 : a.kind === "work" ? 1.75 : 2.5,
-            dashArray: a.kind === "preview" ? "8 6" : a.dashed ? "4 5" : undefined,
+            dashArray:
+              a.kind === "preview" ? "8 6" : a.dashed ? "4 5" : undefined,
             fillColor: a.color,
-            fillOpacity: a.fillOpacity ?? (a.kind === "property" ? 0 : a.kind === "work" ? 0.32 : 0.12),
+            fillOpacity:
+              a.fillOpacity ??
+              (a.kind === "property" ? 0 : a.kind === "work" ? 0.32 : 0.12),
             interactive: a.kind === "work",
           }).addTo(areasLayer.current);
           if (a.kind === "work") {
             // Many work areas overlap courses: name them on tap, not with permanent labels.
             poly.bindPopup(popupNode(a.label, []));
-          } else if (a.kind !== "property" || a.shapes.length > 1 || a.showLabel)
-            poly.bindTooltip(labelNode(a.kind === "property" && !a.showLabel ? shp.name : a.label), {
-              permanent: true,
-              direction: "center",
-              className: "ct-area-label",
-            });
+          } else if (
+            a.kind !== "property" ||
+            a.shapes.length > 1 ||
+            a.showLabel
+          )
+            poly.bindTooltip(
+              labelNode(
+                a.kind === "property" && !a.showLabel ? shp.name : a.label,
+              ),
+              {
+                permanent: true,
+                direction: "center",
+                className: "ct-area-label",
+              },
+            );
         }
       }
       // Dog tracks: a dark casing under a bright line so they read on satellite and topo alike.
       for (const t of tracks) {
         if (t.points.length < 2) continue;
-        Lf.polyline(t.points, { color: "#1f1d1a", weight: 6, opacity: 0.55, interactive: false }).addTo(areasLayer.current);
-        Lf.polyline(t.points, { color: t.color, weight: 3, opacity: 0.95, interactive: false }).addTo(areasLayer.current);
-        Lf.circleMarker(t.points[0], { radius: 4, color: "#fff", weight: 2, fillColor: t.color, fillOpacity: 1, interactive: false }).addTo(areasLayer.current);
-        const end = Lf.circleMarker(t.points[t.points.length - 1], { radius: 5, color: "#1f1d1a", weight: 2, fillColor: t.color, fillOpacity: 1 });
+        Lf.polyline(t.points, {
+          color: "#1f1d1a",
+          weight: 6,
+          opacity: 0.55,
+          interactive: false,
+        }).addTo(areasLayer.current);
+        Lf.polyline(t.points, {
+          color: t.color,
+          weight: 3,
+          opacity: 0.95,
+          interactive: false,
+        }).addTo(areasLayer.current);
+        Lf.circleMarker(t.points[0], {
+          radius: 4,
+          color: "#fff",
+          weight: 2,
+          fillColor: t.color,
+          fillOpacity: 1,
+          interactive: false,
+        }).addTo(areasLayer.current);
+        const end = Lf.circleMarker(t.points[t.points.length - 1], {
+          radius: 5,
+          color: "#1f1d1a",
+          weight: 2,
+          fillColor: t.color,
+          fillOpacity: 1,
+        });
         if (t.showLabel === false) end.bindPopup(popupNode(t.label, []));
-        else end.bindTooltip(labelNode(t.label), { permanent: true, direction: "right", className: "ct-area-label" });
+        else
+          end.bindTooltip(labelNode(t.label), {
+            permanent: true,
+            direction: "right",
+            className: "ct-area-label",
+          });
         end.addTo(areasLayer.current);
         t.points.forEach((p) => areaPts.push(p));
       }
       if (draft?.length) {
-        Lf.polyline(draft.length > 2 ? [...draft, draft[0]] : draft, { color: "#e76624", weight: 3, dashArray: "6 6" }).addTo(
-          areasLayer.current,
-        );
+        Lf.polyline(draft.length > 2 ? [...draft, draft[0]] : draft, {
+          color: "#e76624",
+          weight: 3,
+          dashArray: "6 6",
+        }).addTo(areasLayer.current);
         for (const p of draft)
-          Lf.circleMarker(p, { radius: 6, color: "#fff", weight: 2, fillColor: "#e76624", fillOpacity: 1 }).addTo(
-            areasLayer.current,
-          );
+          Lf.circleMarker(p, {
+            radius: 6,
+            color: "#fff",
+            weight: 2,
+            fillColor: "#e76624",
+            fillOpacity: 1,
+          }).addTo(areasLayer.current);
       }
     }
     areaPointsRef.current = areaPts;
@@ -257,22 +389,48 @@ export default function MapView({
     marksLayer.current.clearLayers();
     const pts: L.LatLngExpression[] = [];
     for (const m of marks) {
-      const color = m.type === "covey" ? MARK_COLORS.covey : MARK_COLORS.contact;
+      const color =
+        m.type === "covey" ? MARK_COLORS.covey : MARK_COLORS.contact;
       const lines = [
         ...(m.type === "contact" ? [`Dog: ${dogName(m.dog_id)}`] : []),
-        ...(m.course_id || m.hunt_id ? [`Course: ${courseName(m.course_id)}`] : []),
+        ...(m.course_id || m.hunt_id
+          ? [`Course: ${courseName(m.course_id)}`]
+          : []),
         ...(m.birds ? [`About ${m.birds} birds`] : []),
         new Date(m.timestamp).toLocaleString(),
         ...(m.notes ? [m.notes] : []),
       ];
-      const title = m.type === "contact" ? "Dog contact" : m.category ? scoutTitle(m) : "Covey find";
+      const title =
+        m.type === "contact"
+          ? "Dog contact"
+          : m.category
+            ? scoutTitle(m)
+            : "Covey find";
       // Coveys read by how they were found: solid = pointed (or scouted), ring = flushed, dark rim = shot.
       const style =
         m.type === "covey" && m.category === "flushed"
-          ? { radius: 7, color: color, weight: 3, fillColor: "#fff", fillOpacity: 0.9 }
+          ? {
+              radius: 7,
+              color: color,
+              weight: 3,
+              fillColor: "#fff",
+              fillOpacity: 0.9,
+            }
           : m.type === "covey" && m.category === "shot"
-            ? { radius: 7, color: "#1f1d1a", weight: 3, fillColor: color, fillOpacity: 1 }
-            : { radius: 7, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.95 };
+            ? {
+                radius: 7,
+                color: "#1f1d1a",
+                weight: 3,
+                fillColor: color,
+                fillOpacity: 1,
+              }
+            : {
+                radius: 7,
+                color: "#fff",
+                weight: 2,
+                fillColor: color,
+                fillOpacity: 0.95,
+              };
       Lf.circleMarker([m.lat, m.lng], style)
         .bindPopup(popupNode(title, lines))
         .addTo(marksLayer.current);
@@ -300,7 +458,9 @@ export default function MapView({
           fillColor: MARK_COLORS.me,
           fillOpacity: 1,
         })
-          .bindPopup(popupNode("You are here", [`±${Math.round(fix.accuracy)} m`]))
+          .bindPopup(
+            popupNode("You are here", [`±${Math.round(fix.accuracy)} m`]),
+          )
           .addTo(map);
       } else {
         meLayer.current.setLatLng([fix.lat, fix.lng]);
@@ -319,7 +479,8 @@ export default function MapView({
         map.setView([fix.lat, fix.lng], 16);
         fittedFor.current = key;
       } else {
-        map.setView(DEFAULT_CENTER, 11);
+        const v = latest.current.startView;
+        map.setView(v?.center ?? DEFAULT_CENTER, v?.zoom ?? 11);
       }
     }
   };
@@ -347,7 +508,11 @@ export default function MapView({
 
   function centerOnMe() {
     const { fix } = latest.current;
-    if (fix) mapRef.current?.setView([fix.lat, fix.lng], Math.max(mapRef.current.getZoom(), 16));
+    if (fix)
+      mapRef.current?.setView(
+        [fix.lat, fix.lng],
+        Math.max(mapRef.current.getZoom(), 16),
+      );
   }
 
   useEffect(() => {
@@ -356,11 +521,19 @@ export default function MapView({
       const Lf = (await import("leaflet")).default;
       if (cancelled || !containerRef.current || mapRef.current) return;
       leafletRef.current = Lf;
-      const map = Lf.map(containerRef.current, { zoomControl: true, attributionControl: true });
-      map.setView(DEFAULT_CENTER, 11);
+      const map = Lf.map(containerRef.current, {
+        zoomControl: true,
+        attributionControl: true,
+      });
+      map.setView(
+        latest.current.startView?.center ?? DEFAULT_CENTER,
+        latest.current.startView?.zoom ?? 11,
+      );
       areasLayer.current = Lf.layerGroup().addTo(map);
       marksLayer.current = Lf.layerGroup().addTo(map);
-      map.on("click", (e: L.LeafletMouseEvent) => latest.current.onMapClick?.(e.latlng.lat, e.latlng.lng));
+      map.on("click", (e: L.LeafletMouseEvent) =>
+        latest.current.onMapClick?.(e.latlng.lat, e.latlng.lng),
+      );
       mapRef.current = map;
       readyRef.current = true;
       const saved = readBasemap();
@@ -393,7 +566,11 @@ export default function MapView({
     // Leaflet's overlay pane, which always draws above tiles.
     const group = Lf.layerGroup(
       def.layers.map((l, i) =>
-        Lf.tileLayer(l.url, { maxZoom: 19, maxNativeZoom: l.maxNativeZoom, attribution: i === 0 ? def.attribution : undefined }),
+        Lf.tileLayer(l.url, {
+          maxZoom: 19,
+          maxNativeZoom: l.maxNativeZoom,
+          attribution: i === 0 ? def.attribution : undefined,
+        }),
       ),
     );
     group.addTo(map);
@@ -411,10 +588,23 @@ export default function MapView({
   useEffect(() => {
     if (readyRef.current) draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marks, fix, extraPoints, fitKey, courseName, dogName, home, areas, draft, tracks]);
+  }, [
+    marks,
+    fix,
+    extraPoints,
+    fitKey,
+    courseName,
+    dogName,
+    home,
+    areas,
+    draft,
+    tracks,
+  ]);
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl border border-line ${className}`}>
+    <div
+      className={`relative overflow-hidden rounded-2xl border border-line ${className}`}
+    >
       <div ref={containerRef} className="h-full w-full" />
       <div
         role="radiogroup"
@@ -422,8 +612,14 @@ export default function MapView({
         className="absolute right-3 top-3 z-[500] flex overflow-hidden rounded-xl bg-white/95 text-xs font-semibold shadow"
       >
         {offline && (
-          <span className="flex items-center gap-1 bg-ink px-2.5 text-white" title="No signal: showing maps saved on this phone">
-            <span className="material-symbols-outlined text-[14px]">cloud_off</span> Offline
+          <span
+            className="flex items-center gap-1 bg-ink px-2.5 text-white"
+            title="No signal: showing maps saved on this phone"
+          >
+            <span className="material-symbols-outlined text-[14px]">
+              cloud_off
+            </span>{" "}
+            Offline
           </span>
         )}
         {(Object.keys(BASEMAPS) as BasemapId[]).map((id) => (
@@ -446,7 +642,10 @@ export default function MapView({
             className="flex items-center gap-1 rounded-xl bg-white/95 px-3 py-2 text-xs font-semibold text-ink shadow"
             aria-label={`Center on ${homeLabel.toLowerCase()}`}
           >
-            <span className="material-symbols-outlined text-[18px] text-forest">home_pin</span> {homeLabel}
+            <span className="material-symbols-outlined text-[18px] text-forest">
+              home_pin
+            </span>{" "}
+            {homeLabel}
           </button>
         )}
         <button
@@ -456,19 +655,31 @@ export default function MapView({
           className="flex items-center gap-1 rounded-xl bg-white/95 px-3 py-2 text-xs font-semibold text-ink shadow disabled:opacity-50"
           aria-label="Center on my location"
         >
-          <span className="material-symbols-outlined text-[18px] text-forest">my_location</span> Me
+          <span className="material-symbols-outlined text-[18px] text-forest">
+            my_location
+          </span>{" "}
+          Me
         </button>
       </div>
-      {overlay && <div className="absolute inset-x-3 bottom-8 z-[600]">{overlay}</div>}
-      <div className={`${showLegend ? "" : "hidden"} pointer-events-none absolute bottom-3 left-3 z-[500] rounded-xl bg-white/95 px-3 py-2 text-xs shadow`}>
+      {overlay && (
+        <div className="absolute inset-x-3 bottom-8 z-[600]">{overlay}</div>
+      )}
+      <div
+        className={`${showLegend ? "" : "hidden"} pointer-events-none absolute bottom-3 left-3 z-[500] rounded-xl bg-white/95 px-3 py-2 text-xs shadow`}
+      >
         {[
           ["Covey find", MARK_COLORS.covey],
           ["Dog contact", MARK_COLORS.contact],
-          ...(extraPoints.length ? [["Listening point", MARK_COLORS.count]] : []),
+          ...(extraPoints.length
+            ? [["Listening point", MARK_COLORS.count]]
+            : []),
           ["You", MARK_COLORS.me],
         ].map(([label, color]) => (
           <div key={label} className="flex items-center gap-2 py-0.5">
-            <span className="inline-block h-3 w-3 rounded-full border-2 border-white shadow" style={{ background: color }} />
+            <span
+              className="inline-block h-3 w-3 rounded-full border-2 border-white shadow"
+              style={{ background: color }}
+            />
             {label}
           </div>
         ))}
