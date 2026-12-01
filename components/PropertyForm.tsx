@@ -283,6 +283,8 @@ export default function PropertyFields({
               homeLabel="Pin"
               startView={{ center: [34.5, -86.5], zoom: 5 }}
               fitKey="pick-center"
+              autoFit={false}
+              home={lat != null && lng != null ? { lat, lng } : null}
               onMapClick={(la, ln) =>
                 onChange({ ...values, lat: la.toFixed(5), lng: ln.toFixed(5) })
               }

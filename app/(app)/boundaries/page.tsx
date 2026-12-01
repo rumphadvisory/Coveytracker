@@ -386,9 +386,19 @@ export default function BoundariesPage() {
     ];
     let n = 1;
     while (used.includes(`Drawn area ${n}`)) n++;
+    // A sensible starting name you can change right away: the course or parcel being drawn, the place itself
+    // for its first outline, else "Area 1, 2…".
+    const first =
+      !property.boundary?.some((b) => b.rings?.[0]?.length) &&
+      items.length === 0;
+    const name =
+      targetCourse?.name ??
+      targetParcel?.shape.name ??
+      (addToParcel ? "" : first ? property.name : `Drawn area ${n}`);
+    setNameFocus(true);
     addShapes([
       {
-        name: `Drawn area ${n}`,
+        name,
         rings: [points.map(([lat, lng]) => [lng, lat] as [number, number])],
       },
     ]);
@@ -396,10 +406,28 @@ export default function BoundariesPage() {
     setDrawing(false);
   }
 
+  // After drawing, put the cursor in the new outline's name so it can be labeled right away.
+  const [nameFocus, setNameFocus] = useState(false);
+  const rename = (i: Item, name: string) =>
+    update(i.key, {
+      shape: { ...i.shape, name },
+      newName: i.newName === i.shape.name ? name : i.newName,
+    });
   const update = (key: string, patch: Partial<Item>) =>
     setItems((cur) => cur.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
   async function save() {
+    // A blank name falls back to the place's name (or "Outline") rather than saving an unnamed shape.
+    const named = items.map((it) => {
+      const name =
+        it.shape.name.trim() ||
+        (it.assign === "property" ? property.name : "Outline");
+      return {
+        ...it,
+        shape: { ...it.shape, name },
+        newName: it.newName.trim() || name,
+      };
+    });
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -410,7 +438,7 @@ export default function BoundariesPage() {
       );
     try {
       // New parcels get a stable id and start out active (status can be changed in Manage → Parcels).
-      const toProperty = items
+      const toProperty = named
         .filter((i) => i.assign === "property")
         .map((i) => ({
           ...i.shape,
@@ -419,7 +447,7 @@ export default function BoundariesPage() {
         }));
       // An outline for an existing parcel fills in (or replaces) its shape; the parcel keeps its name, id and status.
       const forParcel = new Map(
-        items
+        named
           .filter((i) => i.assign.startsWith("parcel:"))
           .map((i) => [i.assign.slice(7), i.shape.rings]),
       );
@@ -447,7 +475,7 @@ export default function BoundariesPage() {
       }
       // Existing courses: the outline(s) assigned replace the old one; acres follow the outline.
       const byCourse = new Map<string, BoundaryShape[]>();
-      for (const i of items)
+      for (const i of named)
         if (i.assign.startsWith("course:")) {
           const id = i.assign.slice(7);
           byCourse.set(id, [...(byCourse.get(id) ?? []), i.shape]);
@@ -461,7 +489,7 @@ export default function BoundariesPage() {
         if (error) throw error;
         if (!data?.length) throw denied();
       }
-      const fresh = items.filter((i) => i.assign === "new");
+      const fresh = named.filter((i) => i.assign === "new");
       if (fresh.length) {
         const { error } = await sb.from("courses").insert(
           fresh.map((i) => ({
@@ -474,7 +502,7 @@ export default function BoundariesPage() {
         );
         if (error) throw error;
       }
-      const saved = items.filter((i) => i.assign !== "skip").length;
+      const saved = named.filter((i) => i.assign !== "skip").length;
       setItems([]);
       await Promise.all([reloadRoster(), reloadMemberships()]);
       const text = targetCourse
@@ -713,6 +741,7 @@ export default function BoundariesPage() {
           courseName={courseName}
           dogName={dogName}
           home={home}
+          startView={home ? undefined : { center: [34.5, -86.5], zoom: 5 }}
           areas={areas}
           draft={drawing ? draft : undefined}
           fix={liveFix}
@@ -952,9 +981,18 @@ export default function BoundariesPage() {
                     className="h-3 w-3 shrink-0 rounded-sm border-2 border-dashed"
                     style={{ borderColor: PREVIEW_COLOR }}
                   />
-                  <span className="min-w-0 flex-1 truncate font-semibold">
-                    {i.shape.name}
-                  </span>
+                  <input
+                    className="input min-w-0 flex-1 py-1.5 text-sm font-semibold"
+                    value={i.shape.name}
+                    onChange={(e) => rename(i, e.target.value)}
+                    placeholder="Name this outline"
+                    aria-label="Outline name"
+                    maxLength={120}
+                    autoFocus={
+                      nameFocus && i.key === items[items.length - 1]?.key
+                    }
+                    onFocus={() => setNameFocus(false)}
+                  />
                   <span className="pill">
                     {formatAcres(shapeAcres(i.shape))}
                   </span>
