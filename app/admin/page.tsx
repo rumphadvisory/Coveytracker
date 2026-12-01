@@ -1081,7 +1081,7 @@ function WaitlistTab({ rows, onChange }: { rows: WaitlistRow[]; onChange: () => 
   const [busy, setBusy] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", email: "", note: "" });
   const shown = rows.filter((r) => (show === "waiting" ? !r.invited_at : show === "invited" ? !!r.invited_at : true));
-  const roles: Record<string, string> = { owner: "Owner", manager: "Manager", dog_man: "Dog man", other: "Other" };
+  const roles: Record<string, string> = { owner: "Owner", manager: "Manager", dog_man: "Dog man", hunter: "Hunter", other: "Other" };
 
   /** Record the invite and send the branded email (send-invite function). If that function isn't set up yet,
    * record it directly and open the admin's email app with the plain invite instead. */

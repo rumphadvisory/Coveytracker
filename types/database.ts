@@ -241,7 +241,7 @@ export type HabitatWorkRow = {
   created_at: string;
 };
 
-export type WaitlistRole = "owner" | "manager" | "dog_man" | "other";
+export type WaitlistRole = "owner" | "manager" | "dog_man" | "hunter" | "other";
 
 export type SupportTopic = "question" | "problem" | "idea" | "account" | "research" | "other";
 

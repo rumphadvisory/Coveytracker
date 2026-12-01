@@ -5,19 +5,56 @@ import WaitlistForm from "@/components/WaitlistForm";
 
 export const metadata = {
   title: "CoveyTracker · Wild quail intelligence",
-  description: "Wild quail intelligence: conservation, management and sporting tools for quail plantations and private lands. Private beta.",
+  description:
+    "Wild quail intelligence: conservation, management and sporting tools for quail plantations and private lands. Private beta.",
 };
 
 const FEATURES: [string, string, string][] = [
-  ["my_location", "Mark coveys in the field", "Two big buttons, one hand. Every covey find and dog contact is GPS-stamped as it happens."],
-  ["cloud_off", "Works with no signal", "Everything saves on the phone and uploads when you're back in range. Save the property's maps for offline use."],
-  ["pets", "Dog performance", "Contacts, hours and contacts per hour for every dog, ranked by season."],
-  ["polyline", "Courses on the map", "Outline parcels and courses from Google Earth, onX or Garmin files, or draw them. Acres calculated for you."],
-  ["partly_cloudy_day", "Weather & scenting", "Conditions filled in automatically, a scenting rating, and which courses are producing the most coveys per hour."],
-  ["speed", "Harvest budgets", "Fall covey counts set the population; see each course's harvest against a sustainable budget."],
-  ["explore", "Scout and plan new ground", "No courses or dogs yet? Map coveys and habitat needs as you walk, and get covey hotspots and a development plan."],
-  ["summarize", "Owner-ready reports", "Weekly, monthly and season reports against last year, with an outlook and recommendations. PDF, email or spreadsheet."],
-  ["history", "Records that stay with the land", "Managers and dog men come and go; every hunt, count and plan stays with the property for the next season."],
+  [
+    "my_location",
+    "Mark coveys in the field",
+    "Two big buttons, one hand. Every covey find and dog contact is GPS-stamped as it happens.",
+  ],
+  [
+    "cloud_off",
+    "Works with no signal",
+    "Everything saves on the phone and uploads when you're back in range. Save the property's maps for offline use.",
+  ],
+  [
+    "pets",
+    "Dog performance",
+    "Contacts, hours and contacts per hour for every dog, ranked by season.",
+  ],
+  [
+    "polyline",
+    "Courses on the map",
+    "Outline parcels and courses from Google Earth, onX or Garmin files, or draw them. Acres calculated for you.",
+  ],
+  [
+    "partly_cloudy_day",
+    "Weather & scenting",
+    "Conditions filled in automatically, a scenting rating, and which courses are producing the most coveys per hour.",
+  ],
+  [
+    "speed",
+    "Harvest budgets",
+    "Fall covey counts set the population; see each course's harvest against a sustainable budget.",
+  ],
+  [
+    "explore",
+    "Scout and plan new ground",
+    "No courses or dogs yet? Map coveys and habitat needs as you walk, and get covey hotspots and a development plan.",
+  ],
+  [
+    "summarize",
+    "Owner-ready reports",
+    "Weekly, monthly and season reports against last year, with an outlook and recommendations. PDF, email or spreadsheet.",
+  ],
+  [
+    "history",
+    "Records that stay with the land",
+    "Managers and dog men come and go; every hunt, count and plan stays with the property for the next season.",
+  ],
 ];
 
 export default function Home() {
@@ -25,14 +62,26 @@ export default function Home() {
     <div className="min-h-screen bg-sand">
       <header className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo-mark.png" alt="" width={40} height={40} className="h-10 w-10" />
+          <Image
+            src="/logo-mark.png"
+            alt=""
+            width={40}
+            height={40}
+            className="h-10 w-10"
+          />
           <span className="font-display text-lg">CoveyTracker</span>
         </Link>
         <nav className="ml-auto flex items-center gap-1">
-          <Link href="/demo" className="btn-ghost hidden min-h-0 py-2 text-sm sm:inline-flex">
+          <Link
+            href="/demo"
+            className="btn-ghost hidden min-h-0 py-2 text-sm sm:inline-flex"
+          >
             See the demo
           </Link>
-          <Link href="/login" className="btn-secondary min-h-0 px-3 py-2 text-sm">
+          <Link
+            href="/login"
+            className="btn-secondary min-h-0 px-3 py-2 text-sm"
+          >
             <Icon name="login" className="text-[18px]" /> Beta sign-in
           </Link>
         </nav>
@@ -60,12 +109,12 @@ export default function Home() {
             Better birds. Better hunts. Every season.
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-bark sm:text-lg">
-            GPS covey mapping, dog performance and harvest analytics, built for the field and working where the
-            signal doesn&apos;t.
+            GPS covey mapping, dog performance and harvest analytics, built for
+            the field and working where the signal doesn&apos;t.
           </p>
           <div className="mx-auto mt-6 flex max-w-sm flex-col gap-2 sm:max-w-none sm:flex-row sm:justify-center">
             <a href="#waitlist" className="btn-primary px-6">
-              <Icon name="how_to_reg" /> Join the waiting list
+              <Icon name="how_to_reg" /> Join the free beta
             </a>
             <Link href="/demo" className="btn-secondary px-6">
               <Icon name="play_circle" /> See how it works
@@ -90,9 +139,21 @@ export default function Home() {
         <section className="mx-auto max-w-5xl px-4 py-12">
           <div className="grid gap-6 rounded-3xl bg-forest p-6 text-white sm:grid-cols-3 sm:p-10">
             {[
-              ["phone_iphone", "On the phone you already carry", "Add it to your home screen. No app store, no new gear."],
-              ["groups", "For the whole crew", "Owners, managers and dog men, each with the right access."],
-              ["lock", "Your data, protected", "Only your team and the CoveyTracker staff who run the service can see your records. We never sell your data."],
+              [
+                "phone_iphone",
+                "On the phone you already carry",
+                "Add it to your home screen. No app store, no new gear.",
+              ],
+              [
+                "groups",
+                "For the whole crew",
+                "Owners, managers and dog men, each with the right access.",
+              ],
+              [
+                "lock",
+                "Your data, protected",
+                "Only your team and the CoveyTracker staff who run the service can see your records. We never sell your data.",
+              ],
             ].map(([icon, t, d]) => (
               <div key={t}>
                 <Icon name={icon} className="text-3xl text-[#e8d9a8]" />
@@ -104,12 +165,19 @@ export default function Home() {
         </section>
 
         {/* Waitlist */}
-        <section id="waitlist" className="mx-auto max-w-2xl scroll-mt-6 px-4 pb-16">
+        <section
+          id="waitlist"
+          className="mx-auto max-w-2xl scroll-mt-6 px-4 pb-16"
+        >
           <div className="card p-6">
-            <h2 className="text-center font-display text-2xl">Join the waiting list</h2>
+            <h2 className="text-center font-display text-2xl">
+              Join the free beta
+            </h2>
             <p className="mx-auto mb-5 mt-1 max-w-md text-center text-sm text-bark">
-              We&apos;re opening CoveyTracker to plantations a few at a time this season. Tell us about your property
-              and we&apos;ll be in touch.
+              We&apos;re opening CoveyTracker to testers a few at a time this
+              season: plantations, land managers and hunters on public land or
+              leases. It&apos;s free, and your feedback shapes what we build.
+              Tell us a little about where you hunt and we&apos;ll be in touch.
             </p>
             <WaitlistForm />
           </div>
