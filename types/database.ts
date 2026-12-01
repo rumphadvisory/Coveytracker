@@ -358,6 +358,8 @@ export type Database = {
       admin_users: { Args: Record<PropertyKey, never>; Returns: { id: string; email: string; created_at: string; last_sign_in_at: string | null }[] };
       member_role: { Args: { p_property: string }; Returns: string | null };
       my_beta_name: { Args: Record<string, never>; Returns: string | null };
+      admin_delete_user: { Args: { p_user: string }; Returns: unknown };
+      admin_delete_property: { Args: { p_property: string }; Returns: unknown };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

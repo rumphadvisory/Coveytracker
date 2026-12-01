@@ -193,7 +193,9 @@ tests/                  # node:test unit tests for lib/ logic
 - Support & admin: `support_tickets` (anyone inserts; sender or platform admin reads), `client_events` (trouble signals:
   error, stuck_upload, auth_failed, setup, offline; insert-only for the app, admins read; throttled 25/session, once
   each), `platform_admins` (added only via SQL editor) with `is_platform_admin()`, admin select policies on all tables,
-  `admin_users()` RPC and `admin_access_log`. Never add an API path that grants admin. /admin checks
+  `admin_users()` RPC and `admin_access_log`. Never add an API path that grants admin. Deleting accounts: Command center →
+  Users (trash icon) or an account → Delete this place, typed confirmation; `admin_delete_user()` / `admin_delete_property()`
+  (security definer, is_platform_admin() checked inside, never self or another admin, logged first, cascades the data). /admin checks
   `is_platform_admin()`, logs "open command center" and each "view account"; Manage → Command center tab is admins only.
   Beta invites: Command center → Waitlist → Invite a tester calls the `send-invite` edge function (supabase/functions,
   deployed from the Supabase dashboard; secret RESEND_API_KEY; checks is_platform_admin with the caller's JWT, never a
