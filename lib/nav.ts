@@ -1,6 +1,7 @@
 // App navigation: Home plus four sections that follow the year on a quail property.
 // Grow birds (Conserve), hunt them (Hunt), review and decide (Season), and run the place (Manage).
 // Every page keeps its own URL (offline caching and saved links depend on it); sections only group them.
+import { LAND_ONLY_PAGES } from "./places.ts";
 
 export type NavLink = { href: string; label: string; icon: string; adminOnly?: boolean };
 export type NavSection = { key: string; label: string; icon: string; href: string; items: NavLink[] };
@@ -82,7 +83,19 @@ export function sectionFor(path: string): NavSection {
   return SECTIONS.find((s) => s.href === href || s.items.some((i) => i.href === href)) ?? SECTIONS[0];
 }
 
-/** A section's sub-tabs for this viewer (admin-only tabs hidden from everyone else). */
-export function sectionItems(section: NavSection, isAdmin: boolean): NavLink[] {
-  return section.items.filter((i) => !i.adminOnly || isAdmin);
+/** A section's tabs for this person and place: admin-only tabs for admins, land pages for land. */
+export function sectionItems(section: NavSection, isAdmin: boolean, hunter = false): NavLink[] {
+  return section.items
+    .filter((i) => (!i.adminOnly || isAdmin) && !(hunter && LAND_ONLY_PAGES.includes(i.href)))
+    .map((i) => (hunter ? { ...i, label: HUNTER_LABELS[i.href] ?? i.label } : i));
 }
+
+/** Section names on hunter places (public land, leases): no land to conserve, ground to scout. */
+export function sectionLabel(section: NavSection, hunter = false): string {
+  return hunter && section.key === "conserve" ? "Scout" : section.label;
+}
+
+const HUNTER_LABELS: Record<string, string> = {
+  "/boundaries": "Outline",
+  "/manage": "Place & group",
+};

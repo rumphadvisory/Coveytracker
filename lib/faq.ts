@@ -232,6 +232,13 @@ export const FAQ: FaqSection[] = [
         q: "Can I manage more than one property?",
         a: "Yes. Add another property from Manage, and switch between them at the top of the screen. Tap the star to choose which one opens by default.",
       },
+      {
+        id: "hunter",
+        q: "I hunt public land or a lease. Can I use CoveyTracker?",
+        a: "Yes. When you add a place, choose Public land I hunt or A lease or a friend's land. That turns on hunter mode: plan with the scenting forecast, mark coveys, points and dog contacts, log hunts and see your count against the state's daily bag limit. Land-management tools (outlines and parcels, covey counts, harvest budgets, habitat work) are left out, because that ground is managed by someone else. Your marks are private to you and the hunting group you invite; nobody else using CoveyTracker can see them.",
+        href: "/onboarding",
+        linkText: "Add a place",
+      },
     ],
   },
   {

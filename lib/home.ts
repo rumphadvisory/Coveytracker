@@ -152,7 +152,12 @@ export interface ActionInput {
   marks: GpsMarkRow[];
   courses: CourseRow[];
   center: { lat: number; lng: number };
+  /** Public land or a lease: no land-management actions (counts, harvest budget, burns, course drawing). */
+  hunter?: boolean;
 }
+
+/** Actions about managing the land, left out on hunter places. */
+export const LAND_ACTIONS = ["counts", "harvest", "courses", "burn", "predator"];
 
 /** The most useful next steps, most important first. */
 export function nextActions(i: ActionInput): Action[] {
@@ -235,5 +240,5 @@ export function nextActions(i: ActionInput): Action[] {
   if (!i.seasonConfirmed)
     out.push({ id: "season", icon: "event_note", title: "Confirm your season dates", detail: "Check the suggested dates against your state's regulations, or set preserve dates.", href: "/manage#season", tone: "info" });
 
-  return out;
+  return i.hunter ? out.filter((a) => !LAND_ACTIONS.includes(a.id)) : out;
 }

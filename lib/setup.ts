@@ -11,6 +11,8 @@ export interface SetupState {
   /** Members plus pending invites; null while unknown (offline). */
   teamSize: number | null;
   offlineSaved: boolean;
+  /** Public land or a lease: no outline or courses to draw; the team is a hunting group. */
+  hunter?: boolean;
 }
 
 export interface SetupStep {
@@ -99,6 +101,22 @@ export function setupSteps(s: SetupState): SetupStep[] {
       done: s.offlineSaved,
     },
   ];
+  let out = steps;
+  if (s.hunter) {
+    out = steps
+      .filter((x) => x.id !== "boundary" && x.id !== "courses")
+      .map((x) =>
+        x.id === "location"
+          ? { ...x, title: "Set where you hunt", why: "Centers your maps and weather, and tells the app which state's season and bag limit apply." }
+          : x.id === "season"
+            ? { ...x, why: "Suggested from your state's regulations. They drive the countdown and the daily bag limit." }
+            : x.id === "team"
+              ? { ...x, title: "Invite your hunting group", why: "Optional. Everyone in the group sees the same marks and hunts. Nobody else does." }
+              : x.id === "offline"
+                ? { ...x, why: "Download topo maps of the area on Wi-Fi so the map works where there's no signal." }
+                : x,
+      );
+  }
   // Team size unknown (offline): leave that step out rather than nag.
-  return s.teamSize == null ? steps.filter((x) => x.id !== "team") : steps;
+  return s.teamSize == null ? out.filter((x) => x.id !== "team") : out;
 }

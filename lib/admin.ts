@@ -12,6 +12,7 @@ export interface AdminProperty {
   hunting_season?: HuntingSeason | null;
   owner_id: string;
   created_at: string;
+  kind?: string | null;
 }
 export interface AdminMember {
   property_id: string;
@@ -45,6 +46,8 @@ export interface AccountSummary {
   counts: number;
   setupDone: number;
   setupTotal: number;
+  /** properties.kind: property, public_land, lease or preserve. */
+  kind: string;
   seasonConfirmed: boolean;
   lastActivity: string | null;
   created_at: string;
@@ -90,10 +93,12 @@ export function accountSummaries(input: {
         seasonConfirmed,
         teamSize: team + inv,
         offlineSaved: false,
+        hunter: p.kind === "public_land" || p.kind === "lease",
       }).filter((s) => s.id !== "offline");
       return {
         id: p.id,
         name: p.name,
+        kind: p.kind ?? "property",
         ownerEmail: email.get(p.owner_id) ?? null,
         team,
         invites: inv,
