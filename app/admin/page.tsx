@@ -544,7 +544,11 @@ function AdminApp() {
           onChange={load}
         />
       ) : tab === "waitlist" ? (
-        <WaitlistTab rows={data.waitlist} onChange={load} />
+        <WaitlistTab
+          rows={data.waitlist}
+          signedUp={new Set(data.users.map((u) => u.email.toLowerCase()))}
+          onChange={load}
+        />
       ) : (
         <AdminsTab admins={data.admins} users={data.users} />
       )}
@@ -2016,9 +2020,12 @@ function QuestionsTab({
 
 function WaitlistTab({
   rows,
+  signedUp,
   onChange,
 }: {
   rows: WaitlistRow[];
+  /** Emails that already have an account (lowercase). */
+  signedUp: Set<string>;
   onChange: () => void;
 }) {
   const sb = useMemo(() => createClient(), []);
@@ -2041,6 +2048,54 @@ function WaitlistTab({
     hunter: "Hunter",
     other: "Other",
   };
+
+  const log = (action: string, email: string) =>
+    sb.from("admin_access_log").insert({ action, detail: { email } });
+
+  /** Take an invite back: the address can no longer create an account (the invite-only sign-up check needs invited_at). */
+  async function cancelInvite(r: WaitlistRow) {
+    if (
+      !confirm(
+        `Cancel the invite to ${r.email}? They won't be able to sign up with it.`,
+      )
+    )
+      return;
+    setBusy(r.email);
+    setError(null);
+    setNotice(null);
+    const { error } = await sb
+      .from("waitlist")
+      .update({ invited_at: null })
+      .eq("id", r.id);
+    setBusy(null);
+    if (error) return setError(errorMessage(error));
+    await log("cancel invite", r.email);
+    setNotice(`Invite to ${r.email} cancelled.`);
+    onChange();
+  }
+
+  /** Remove someone from the waitlist entirely (a wrong address, a test entry). */
+  async function remove(r: WaitlistRow) {
+    if (!confirm(`Remove ${r.email} from the waitlist?`)) return;
+    setBusy(r.email);
+    setError(null);
+    setNotice(null);
+    const { data, error } = await sb
+      .from("waitlist")
+      .delete()
+      .eq("id", r.id)
+      .select("id");
+    setBusy(null);
+    if (error || !data?.length)
+      return setError(
+        error
+          ? errorMessage(error)
+          : "Removing needs a one-time database update (waitlist_admin_delete). You can cancel the invite instead.",
+      );
+    await log("remove from waitlist", r.email);
+    setNotice(`${r.email} removed from the waitlist.`);
+    onChange();
+  }
 
   /** Record the invite and send the branded email (send-invite function). If that function isn't set up yet,
    * record it directly and open the admin's email app with the plain invite instead. */
@@ -2216,6 +2271,28 @@ function WaitlistTab({
                   ? "Resend invite"
                   : "Invite to beta"}
             </button>
+            {r.invited_at && !signedUp.has(r.email.toLowerCase()) && (
+              <button
+                className="btn-ghost min-h-0 px-2 py-1.5 text-xs"
+                disabled={!!busy}
+                onClick={() => cancelInvite(r)}
+              >
+                Cancel invite
+              </button>
+            )}
+            {!signedUp.has(r.email.toLowerCase()) ? (
+              <button
+                className="btn-ghost min-h-0 px-2 py-1.5 text-xs text-red-800"
+                disabled={!!busy}
+                onClick={() => remove(r)}
+              >
+                <Icon name="delete" className="text-[16px]" /> Remove
+              </button>
+            ) : (
+              <span className="text-xs text-bark">
+                Signed up · remove them in Users
+              </span>
+            )}
           </div>
         </article>
       ))}
