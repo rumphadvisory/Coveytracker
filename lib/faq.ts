@@ -252,6 +252,13 @@ export const FAQ: FaqSection[] = [
         a: "The people you invite, and the CoveyTracker team who run and support the service. We never sell your data. Our Privacy Policy and Terms explain how data is used and protected.",
       },
       {
+        id: "emails",
+        q: "How do I change or stop CoveyTracker emails?",
+        a: "Open Manage, then Notifications. Turn the weekly briefing or the setup tips on or off, pause everything until next season, or unsubscribe from all. Every email also has an Unsubscribe link at the bottom that works without signing in. Sign-in codes and invites always arrive.",
+        href: "/manage#notifications",
+        linkText: "Open Notifications",
+      },
+      {
         id: "streak",
         q: "What does \"weeks of steady records\" on the Covey map mean?",
         a: "It counts the weeks in a row that something was logged on your property: a hunt, a covey, a dog contact, a scout note, a covey count or a finished habitat job. Weeks run Monday to Sunday, so a weekend hunt counts for its week, and everyone on the team adds to it. Each season (August to July) you get two rest weeks that cover a missed week automatically, so a rained-out week doesn't end it. Steady records are what make the population trend, harvest budget and reports trustworthy.",

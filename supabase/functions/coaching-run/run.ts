@@ -28,7 +28,9 @@ const cors = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-function html(body: string) {
+type Footer = { lines: string[]; unsubscribe: string | null; manage: string; address: string | null };
+
+function html(body: string, footer?: Footer) {
   const paras = body
     .split(/\n{2,}/)
     .map((p) => `<p style="font-size:15px;line-height:1.55;color:#2b2a26;margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`)
@@ -40,14 +42,29 @@ function html(body: string) {
     <div style="margin:8px 0 0"><a href="${SITE}/home" style="display:inline-block;background:#3d6e38;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 22px;border-radius:12px">Open CoveyTracker</a></div>
   </div>
   <p style="text-align:center;font-size:12px;color:#8a8478;margin:14px 0 0">CoveyTracker beta · reply to this email any time</p>
+  ${
+    footer
+      ? `<p style="text-align:center;font-size:11px;line-height:1.6;color:#8a8478;margin:8px 0 0">${esc(footer.lines[0])}<br>${
+          footer.unsubscribe ? `<a href="${esc(footer.unsubscribe)}" style="color:#8a8478">Unsubscribe</a> · ` : ""
+        }<a href="${esc(footer.manage)}" style="color:#8a8478">Choose what you get</a>${footer.address ? `<br>CoveyTracker · ${esc(footer.address)}` : ""}</p>`
+      : ""
+  }
 </div>`;
 }
 
-async function sendEmail(key: string, to: string, subject: string, text: string) {
+async function sendEmail(key: string, to: string, subject: string, text: string, footer?: Footer, headers?: Record<string, string>) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [to], reply_to: REPLY_TO, subject, text, html: html(text) }),
+    body: JSON.stringify({
+      from: FROM,
+      to: [to],
+      reply_to: REPLY_TO,
+      subject,
+      text: footer ? `${text}\n\n--\n${footer.lines.join("\n")}` : text,
+      html: html(text, footer),
+      ...(headers ? { headers } : {}),
+    }),
   });
   return res.ok ? null : `${res.status} ${(await res.text()).slice(0, 160)}`;
 }
@@ -118,6 +135,38 @@ Deno.serve(async (req) => {
       q<{ user_id: string }[]>(admin.from("platform_admins").select("user_id")),
     ]);
 
+    // Preferences (unsubscribe, pause) and waitlist opt-outs; empty until the notification_prefs migration is run.
+    const soft = async <T,>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>, fallback: T) => {
+      const r = await p;
+      return r.error ? fallback : ((r.data ?? fallback) as T);
+    };
+    const prefRows = await soft<(NotifyPrefs & { user_id: string; token: string })[]>(admin.from("notification_prefs").select("*").limit(20000), []);
+    const prefsByUser = new Map(prefRows.map((p) => [p.user_id, p]));
+    const waitOpt = await soft<{ email: string; emails_off: boolean; unsub_token: string }[]>(
+      admin.from("waitlist").select("email,emails_off,unsub_token").limit(5000),
+      [],
+    );
+    const waitByEmail = new Map(waitOpt.map((w) => [w.email.toLowerCase(), w]));
+    const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u.id]));
+    const todayET = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const emailsOff = (email: string) => {
+      const uid = userByEmail.get(email);
+      if (uid) return !emailAllowed(prefsByUser.get(uid), "coaching", todayET);
+      return !!waitByEmail.get(email)?.emails_off;
+    };
+    // The unsubscribe token for a recipient: their preferences row (made now if they have none) or their waitlist row.
+    const tokenFor = async (email: string): Promise<string | null> => {
+      const uid = userByEmail.get(email);
+      if (uid) {
+        const have = prefsByUser.get(uid);
+        if (have?.token) return have.token;
+        const { data } = await admin.from("notification_prefs").upsert({ user_id: uid }, { onConflict: "user_id" }).select("*").single();
+        return (data as { token?: string } | null)?.token ?? null;
+      }
+      return waitByEmail.get(email)?.unsub_token ?? null;
+    };
+    const address = (settings?.mailing_address as string | null | undefined)?.trim() || null;
+
     const activity = [
       ...hunts.map((h) => ({ property_id: h.property_id, at: h.date, user_id: h.created_by, kind: "hunt" })),
       ...marks.map((m) => ({ property_id: m.property_id, at: m.timestamp, user_id: m.created_by, kind: m.type === "scout" ? "scout" : "mark" })),
@@ -148,6 +197,7 @@ Deno.serve(async (req) => {
       if (c.next && AUTO_STEPS.includes(c.next.step.id)) {
         if (!t.email) skipped.push({ email: null, why: `${name}: no email` });
         else if (adminEmails.has(t.email)) skipped.push({ email: t.email, why: "platform admin" });
+        else if (emailsOff(t.email)) skipped.push({ email: t.email, why: "turned these emails off or paused them" });
         else if (recently(t.email)) skipped.push({ email: t.email, why: "emailed in the last day" });
         else if (toSend.length >= MAX_PER_RUN) skipped.push({ email: t.email, why: "daily limit" });
         else toSend.push(c);
@@ -165,7 +215,18 @@ Deno.serve(async (req) => {
         const t = c.tester;
         const step = c.next!.step.id;
         const m = coachMessage(step, t);
-        const error = await sendEmail(key, t.email!, m.subject, `${m.body}\nThe CoveyTracker team`);
+        const token = await tokenFor(t.email!);
+        const unsub = token ? unsubscribeUrl(SITE, token, "coaching") : null;
+        const manage = `${SITE}/manage#notifications`;
+        const footer: Footer = { lines: emailFooter({ kind: "coaching", unsubscribe: unsub, manage, address }), unsubscribe: unsub, manage, address };
+        const error = await sendEmail(
+          key,
+          t.email!,
+          m.subject,
+          `${m.body}\nThe CoveyTracker team`,
+          footer,
+          token ? unsubscribeHeaders(SITE, token, "coaching") : undefined,
+        );
         results.push({ name: t.firstName || t.email!, email: t.email!, step, ...(error ? { error } : {}) });
         if (!error)
           await admin.from("admin_access_log").insert({

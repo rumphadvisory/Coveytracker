@@ -3,6 +3,7 @@
 import SeasonSettings from "@/components/SeasonSettings";
 import ParcelsManager from "@/components/ParcelsManager";
 import CombineProperties from "@/components/CombineProperties";
+import NotificationPrefs from "@/components/NotificationPrefs";
 import { isHunterPlace, placeKind, placeWords } from "@/lib/places";
 import { seasonForDate, todayISO } from "@/lib/seasons";
 import { useCallback, useEffect, useState } from "react";
@@ -645,6 +646,12 @@ export default function ManagePage() {
             </form>
           )}
         </Section>
+
+        <div id="notifications" className="scroll-mt-24">
+          <Section title="Notifications" icon="notifications">
+            <NotificationPrefs />
+          </Section>
+        </div>
 
         <Section title="Account" icon="account_circle">
           <p className="text-sm">

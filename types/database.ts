@@ -218,6 +218,20 @@ export type CoachingSettingsRow = {
   last_run_at: string | null;
   last_run: Record<string, unknown> | null;
   updated_at: string;
+  /** Business postal address for email footers (CAN-SPAM). */
+  mailing_address?: string | null;
+};
+
+/** One row per person: which emails they get; `token` powers unsubscribe links (lib/notify.ts). */
+export type NotificationPrefsRow = {
+  user_id: string;
+  briefing: boolean;
+  coaching: boolean;
+  push: boolean;
+  paused_until: string | null;
+  unsubscribed_at: string | null;
+  token: string;
+  updated_at: string;
 };
 
 export type HabitatKind = "burn" | "mow" | "disc" | "food_plot" | "timber" | "herbicide" | "predator" | "water" | "other";
@@ -297,6 +311,8 @@ export type WaitlistRow = {
   created_at: string;
   /** Set when an admin invites them to the beta (absent before the admin-tools migration). */
   invited_at?: string | null;
+  emails_off?: boolean;
+  unsub_token?: string;
 }
 
 export type MemberListRow = {
@@ -333,6 +349,7 @@ export type Database = {
       property_guest_dogs: Table<PropertyGuestDogRow, "property_id" | "dog_id">;
       habitat_work: Table<HabitatWorkRow, "property_id" | "season" | "kind">;
       coaching_settings: Table<CoachingSettingsRow, "id">;
+      notification_prefs: Table<NotificationPrefsRow, never, "token">;
       support_sessions: Table<SupportSessionRow, "property_id" | "admin_id" | "expires_at">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
     };
@@ -360,6 +377,7 @@ export type Database = {
       my_beta_name: { Args: Record<string, never>; Returns: string | null };
       admin_delete_user: { Args: { p_user: string }; Returns: unknown };
       admin_delete_property: { Args: { p_property: string }; Returns: unknown };
+      unsubscribe_by_token: { Args: { p_token: string; p_scope?: string }; Returns: { ok: boolean; scope?: string } };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
