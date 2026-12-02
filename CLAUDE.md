@@ -15,7 +15,7 @@ app/
   layout.tsx            # Root layout, fonts (Libre Baskerville / DM Sans), Material Symbols
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
-  admin/page.tsx        # Command center (platform admins only): overview, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
+  admin/page.tsx        # Command center (platform admins only): overview, map, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
   help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
   demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 11 steps, Home briefing to season decisions
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
@@ -74,6 +74,8 @@ lib/
   places.ts             # Place kinds (property/public_land/lease/preserve), isHunterPlace, LAND_ONLY_PAGES, placeWords
   bag.ts                # Daily bag limit for a place + date (split from regulations so the nav stays light)
   regulations.ts        # Quail seasons by state (hand-maintained, sourced; re-check each season), state from location, suggestions
+  usMap.ts              # Command center map: albersUsa() projection (matches d3), pins (admin exact / share blurred to 0.5° grid, no names), stats
+  usMapShapes.ts        # Pre-projected US state outlines (us-atlas, public domain) for that map
   stateShapes.ts        # Simplified state outlines (us-atlas, public domain) for stateAt()
   parcels.ts            # Farm → parcels → courses: farmParcels (by parcel_id or outline), parcelAt, parcel ids, statuses
   kennels.ts            # careerSummary over dog_career() rows
@@ -195,7 +197,10 @@ tests/                  # node:test unit tests for lib/ logic
   each), `platform_admins` (added only via SQL editor) with `is_platform_admin()`, admin select policies on all tables,
   `admin_users()` RPC and `admin_access_log`. Never add an API path that grants admin. Deleting accounts: Command center →
   Users (trash icon) or an account → Delete this place, typed confirmation; `admin_delete_user()` / `admin_delete_property()`
-  (security definer, is_platform_admin() checked inside, never self or another admin, logged first, cascades the data). /admin checks
+  (security definer, is_platform_admin() checked inside, never self or another admin, logged first, cascades the data).
+  Command center → Map (components/TesterMap): places as pins on a US map. Admin view = exact spots + names (tap → account);
+  Share view = mapPins(share) blurs to a ~50 km grid, merges, drops names; "Post image (4:5)" / "Story or reel (9:16)"
+  draw a branded PNG on a canvas (zoomed to the pins, soft edges, legend, free-beta CTA). Never post the admin view. /admin checks
   `is_platform_admin()`, logs "open command center" and each "view account"; Manage → Command center tab is admins only.
   Beta invites: Command center → Waitlist → Invite a tester calls the `send-invite` edge function (supabase/functions,
   deployed from the Supabase dashboard; secret RESEND_API_KEY; checks is_platform_admin with the caller's JWT, never a
