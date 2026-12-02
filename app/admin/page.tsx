@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "@/components/Icon";
+import TesterMap from "@/components/TesterMap";
+import { stateAt } from "@/lib/regulations";
 import { PLACE_KINDS, type PlaceKind } from "@/lib/places";
 import { TOPICS } from "@/components/ContactForm";
 import {
@@ -54,9 +56,11 @@ type Tab =
   | "trouble"
   | "questions"
   | "waitlist"
-  | "admins";
+  | "admins"
+  | "map";
 const TABS: [Tab, string, string][] = [
   ["overview", "dashboard", "Overview"],
+  ["map", "map", "Map"],
   ["coaching", "school", "Coaching"],
   ["accounts", "home_work", "Accounts"],
   ["users", "group", "Users"],
@@ -474,6 +478,22 @@ function AdminApp() {
           groups={derived.groups}
           tickets={data.tickets}
           go={go}
+        />
+      ) : tab === "map" ? (
+        <TesterMap
+          places={data.properties.map((p) => ({
+            id: p.id,
+            name: p.name,
+            lat: p.lat,
+            lng: p.lng,
+            kind: p.kind ?? "property",
+            state:
+              p.hunting_season?.state ??
+              (p.lat != null && p.lng != null ? stateAt(p.lat, p.lng) : null),
+            members: data.members.filter((m) => m.property_id === p.id).length,
+          }))}
+          people={data.users.length}
+          onOpen={(id) => go("accounts", `&account=${id}`)}
         />
       ) : tab === "coaching" ? (
         <CoachingTab
