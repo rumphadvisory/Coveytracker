@@ -717,6 +717,7 @@ const STEP_STYLE: Record<
 
 type CoachingSettings = {
   auto_send: boolean;
+  mailing_address?: string | null;
   enabled_by: string | null;
   digest_to: string | null;
   last_run_at: string | null;
@@ -779,6 +780,28 @@ function AutoEmails({ onChange }: { onChange: () => void }) {
       .eq("id", 1);
     setBusy(null);
     if (error) return setError(errorMessage(error));
+    load();
+  }
+
+  const [address, setAddress] = useState<string | null>(null);
+  async function saveAddress() {
+    setBusy("address");
+    setError(null);
+    const { error } = await sb
+      .from("coaching_settings")
+      .update({
+        mailing_address: (address ?? "").trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", 1);
+    setBusy(null);
+    if (error)
+      return setError(
+        /mailing_address/.test(error.message)
+          ? "Saving the address needs the notification preferences database update (notification_prefs)."
+          : errorMessage(error),
+      );
+    setAddress(null);
     load();
   }
 
@@ -853,6 +876,33 @@ function AutoEmails({ onChange }: { onChange: () => void }) {
         admins). Check-ins and quiet notes stay yours: they&apos;re listed in a
         summary emailed to {s.digest_to || me?.email || "you"}.
       </p>
+      <label className="block">
+        <span className="text-xs font-semibold text-bark">
+          Mailing address for the email footer
+        </span>
+        <div className="mt-1 flex gap-2">
+          <input
+            className="input py-1.5 text-sm"
+            placeholder="PO Box 123, Albany, GA 31701"
+            maxLength={300}
+            value={address ?? s.mailing_address ?? ""}
+            onChange={(e) => setAddress(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn-secondary min-h-0 px-3 py-1.5 text-xs"
+            disabled={busy === "address" || address === null}
+            onClick={saveAddress}
+          >
+            {busy === "address" ? "Saving…" : "Save"}
+          </button>
+        </div>
+        <span className="mt-1 block text-xs text-bark">
+          {s.mailing_address
+            ? "Shown at the bottom of every reminder, with an unsubscribe link."
+            : "Required by law (CAN-SPAM) before any newsletter goes out; a PO box or registered mailbox is fine."}
+        </span>
+      </label>
       {s.last_run_at && (
         <p className="text-xs text-bark">
           Last run {when(s.last_run_at)} (

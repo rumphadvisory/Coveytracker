@@ -222,6 +222,12 @@ tests/                  # node:test unit tests for lib/ logic
   deployed with Verify JWT off). It sends due sign-in/outline/roster/first-use reminders via Resend (max 30/run, one per person
   per 20 h, never to admins), logs them as "coaching sent" {auto: true} under enabled_by, and emails the admin a summary with
   the check-ins and quiet notes to send personally. Command center → Coaching → Automatic emails: switch, Preview today, Send now.
+- Notifications (lib/notify.ts, shared with coaching-run): `notification_prefs` per user (briefing, coaching, push, paused_until,
+  unsubscribed_at, token; RLS own row; token never writable from the app). Manage → Notifications (components/NotificationPrefs,
+  `#notifications`). Unsubscribe without sign-in: /unsubscribe?t=&s= (asks for a tap) and one-click POST /api/unsubscribe
+  (List-Unsubscribe headers) → `unsubscribe_by_token()` (anon; also waitlist.unsub_token/emails_off for invitees). Every
+  automatic email checks `emailAllowed()` and carries the footer (`emailFooter`) with coaching_settings.mailing_address
+  (CAN-SPAM; set in Command center → Coaching). Sign-in codes and invites ignore preferences.
 - Weekly records (components/StreakCard, a quiet strip under the Covey map in Conserve; lib/streak.ts): weeks in a row (Mon–Sun) with anything logged on the property
   (hunts, marks of any type, counts, done habitat work; pending outbox rows count). 2 rest weeks per season (Aug–Jul) cover
   missed weeks automatically; the current week never breaks it, only adds. Milestones 4/8/12/26/52 get a small one-time
