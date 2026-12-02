@@ -228,6 +228,12 @@ tests/                  # node:test unit tests for lib/ logic
   (List-Unsubscribe headers) → `unsubscribe_by_token()` (anon; also waitlist.unsub_token/emails_off for invitees). Every
   automatic email checks `emailAllowed()` and carries the footer (`emailFooter`) with coaching_settings.mailing_address
   (CAN-SPAM; set in Command center → Coaching). Sign-in codes and invites ignore preferences.
+- Share with CoveyTracker (components/ShareStory on Scout and the hunt page; lib/stories.ts): `field_stories` (caption, kind, state,
+  tag_me + instagram/facebook handles, consent required, status new|approved|posted|declined; insert own, read own/admin, admins
+  update) + private storage bucket `field-stories` (`<user id>/<uuid>.jpg`). Photos are re-encoded on a canvas before upload, which
+  strips EXIF/GPS. Credit is anonymous by state ("Shared by a CoveyTracker member in Alabama") unless tag_me with a handle; never
+  a place name or coordinates (`locationWarnings` flags them). Command center → Stories: signed photo links, copy Instagram/Facebook
+  text (`postText`), approve / mark posted / decline; tab badge = new stories.
 - Weekly records (components/StreakCard, a quiet strip under the Covey map in Conserve; lib/streak.ts): weeks in a row (Mon–Sun) with anything logged on the property
   (hunts, marks of any type, counts, done habitat work; pending outbox rows count). 2 rest weeks per season (Aug–Jul) cover
   missed weeks automatically; the current week never breaks it, only adds. Milestones 4/8/12/26/52 get a small one-time

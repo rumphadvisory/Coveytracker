@@ -222,6 +222,25 @@ export type CoachingSettingsRow = {
   mailing_address?: string | null;
 };
 
+/** Share with CoveyTracker: a member's photo and story for CoveyTracker's social posts (lib/stories.ts). */
+export type FieldStoryRow = {
+  id: string;
+  user_id: string;
+  property_id: string | null;
+  kind: "covey" | "scout" | "hunt" | "dog" | "other";
+  caption: string;
+  photo_path: string | null;
+  state: string | null;
+  tag_me: boolean;
+  instagram: string | null;
+  facebook: string | null;
+  consent: boolean;
+  status: "new" | "approved" | "posted" | "declined";
+  admin_notes: string | null;
+  created_at: string;
+  posted_at: string | null;
+};
+
 /** One row per person: which emails they get; `token` powers unsubscribe links (lib/notify.ts). */
 export type NotificationPrefsRow = {
   user_id: string;
@@ -350,6 +369,7 @@ export type Database = {
       habitat_work: Table<HabitatWorkRow, "property_id" | "season" | "kind">;
       coaching_settings: Table<CoachingSettingsRow, "id">;
       notification_prefs: Table<NotificationPrefsRow, never, "token">;
+      field_stories: Table<FieldStoryRow, "caption" | "consent", "id" | "created_at">;
       support_sessions: Table<SupportSessionRow, "property_id" | "admin_id" | "expires_at">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
     };

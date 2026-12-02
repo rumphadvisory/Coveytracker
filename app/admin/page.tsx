@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "@/components/Icon";
 import TesterMap from "@/components/TesterMap";
+import StoriesAdmin from "@/components/StoriesAdmin";
 import { stateAt } from "@/lib/regulations";
 import { PLACE_KINDS, type PlaceKind } from "@/lib/places";
 import { TOPICS } from "@/components/ContactForm";
@@ -57,7 +58,8 @@ type Tab =
   | "questions"
   | "waitlist"
   | "admins"
-  | "map";
+  | "map"
+  | "stories";
 const TABS: [Tab, string, string][] = [
   ["overview", "dashboard", "Overview"],
   ["map", "map", "Map"],
@@ -65,6 +67,7 @@ const TABS: [Tab, string, string][] = [
   ["accounts", "home_work", "Accounts"],
   ["users", "group", "Users"],
   ["trouble", "report", "Trouble"],
+  ["stories", "photo_camera", "Stories"],
   ["questions", "forum", "Questions"],
   ["waitlist", "how_to_reg", "Waitlist"],
   ["admins", "admin_panel_settings", "Admins"],
@@ -150,12 +153,18 @@ function AdminApp() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [newStories, setNewStories] = useState(0);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
 
   const go = (t: Tab, extra = "") => router.push(`/admin?tab=${t}${extra}`);
 
   const load = useCallback(async () => {
     setError(null);
+    // Field stories waiting for review (0 until the field_stories migration is run).
+    sb.from("field_stories")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "new")
+      .then((r) => setNewStories(r.error ? 0 : (r.count ?? 0)));
     const q = <T,>(
       p: PromiseLike<{ data: T | null; error: { message: string } | null }>,
     ) =>
@@ -434,13 +443,15 @@ function AdminApp() {
           const badge =
             derived && t === "coaching"
               ? derived.coaching.filter((c) => c.next || c.quiet).length
-              : derived && t === "questions"
-                ? derived.over.openTickets
-                : derived && t === "waitlist"
-                  ? derived.over.waitlistNotInvited
-                  : derived && t === "trouble"
-                    ? derived.over.errors7d
-                    : 0;
+              : t === "stories"
+                ? newStories
+                : derived && t === "questions"
+                  ? derived.over.openTickets
+                  : derived && t === "waitlist"
+                    ? derived.over.waitlistNotInvited
+                    : derived && t === "trouble"
+                      ? derived.over.errors7d
+                      : 0;
           return (
             <button
               key={t}
@@ -518,6 +529,13 @@ function AdminApp() {
           groups={derived.groups}
           drops={derived.drops}
           open={(id) => go("accounts", `&account=${id}`)}
+        />
+      ) : tab === "stories" ? (
+        <StoriesAdmin
+          placeName={(id) =>
+            data.properties.find((p) => p.id === id)?.name ?? null
+          }
+          onChange={load}
         />
       ) : tab === "questions" ? (
         <QuestionsTab

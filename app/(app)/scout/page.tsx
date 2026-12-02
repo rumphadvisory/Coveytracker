@@ -1,5 +1,6 @@
 "use client";
 
+import ShareStory from "@/components/ShareStory";
 import { isHunterPlace } from "@/lib/places";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -243,6 +244,9 @@ export default function ScoutPage() {
         ) : null}
         . No hunt, dog or course needed, and it works with no signal.
       </p>
+      <div className="-mt-1">
+        <ShareStory kind="covey" compact />
+      </div>
 
       {dbReady === false && (
         <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">

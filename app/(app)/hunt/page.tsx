@@ -1,5 +1,6 @@
 "use client";
 
+import ShareStory from "@/components/ShareStory";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -345,6 +346,11 @@ function HuntDetail({ id }: { id: string }) {
           .join(" · ") || "No conditions recorded"}
         {hunt.hours_spent != null && ` · ${hunt.hours_spent} h`}
       </p>
+      {!hunt._pending && (
+        <div className="-mt-2 mb-3">
+          <ShareStory kind="hunt" compact />
+        </div>
+      )}
       {hunt._pending && (
         <div className="mb-3 flex items-center gap-2 rounded-xl bg-amber-100 p-3 text-sm text-amber-900">
           <Icon name="cloud_off" /> Saved on this phone, waiting to upload. Garmin tracks can be added once it&apos;s uploaded.

@@ -252,6 +252,11 @@ export const FAQ: FaqSection[] = [
         a: "The people you invite, and the CoveyTracker team who run and support the service. We never sell your data. Our Privacy Policy and Terms explain how data is used and protected.",
       },
       {
+        id: "share",
+        q: "Can I share a photo or story with CoveyTracker?",
+        a: "Yes. Tap Share with CoveyTracker on Scout or on any hunt, add a photo and a line about what you saw, and choose how you're credited. By default it's anonymous: \"Shared by a CoveyTracker member in Alabama\", with no name, place or location. Choose Tag me and give your Instagram or Facebook handle if you'd like to be named. The photo's hidden location data is removed on your phone before it's sent, and we review everything before it's posted on CoveyTracker's Instagram and Facebook.",
+      },
+      {
         id: "emails",
         q: "How do I change or stop CoveyTracker emails?",
         a: "Open Manage, then Notifications. Turn the weekly briefing or the setup tips on or off, pause everything until next season, or unsubscribe from all. Every email also has an Unsubscribe link at the bottom that works without signing in. Sign-in codes and invites always arrive.",
