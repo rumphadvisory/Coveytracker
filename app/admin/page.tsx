@@ -42,6 +42,7 @@ import {
   type SupportSessionRow,
 } from "@/lib/support";
 import { currentSeason } from "@/lib/seasons";
+import { sourceCounts, sourceLabel } from "@/lib/signupSource";
 import type {
   ClientEventRow,
   PlatformAdminRow,
@@ -74,6 +75,8 @@ const TABS: [Tab, string, string][] = [
 ];
 
 interface Data {
+  /** Finished habitat jobs (for the beta tester offer). */
+  habitat: { property_id: string; date: string | null }[];
   properties: AdminProperty[];
   members: AdminMember[];
   invites: { property_id: string; email: string; role: string }[];
@@ -188,6 +191,7 @@ function AdminApp() {
         waitlist,
         admins,
         coachingSent,
+        habitat,
       ] = await Promise.all([
         q<AdminProperty[]>(sb.from("properties").select("*").limit(5000)),
         q<AdminMember[]>(
@@ -264,6 +268,14 @@ function AdminApp() {
             .order("at", { ascending: false })
             .limit(5000),
         ),
+        // Finished habitat jobs count toward the beta tester offer; empty if the table isn't there.
+        Promise.resolve(
+          sb
+            .from("habitat_work")
+            .select("property_id,date")
+            .eq("status", "done")
+            .limit(20000),
+        ).then((r) => (r.error ? [] : ((r.data ?? []) as Data["habitat"]))),
       ]);
       setData({
         properties,
@@ -280,6 +292,7 @@ function AdminApp() {
         waitlist,
         admins,
         coachingSent,
+        habitat,
       });
       setLoadedAt(new Date());
     } catch (e) {
@@ -359,6 +372,7 @@ function AdminApp() {
       ),
       activity,
       season,
+      habitat: data.habitat,
     });
     const coaching = coachAll(
       buildTesters({
@@ -672,7 +686,7 @@ function OverviewTab({
         <Stat
           label="Waitlist"
           value={o.waitlist}
-          sub={`${o.waitlistNotInvited} not invited yet`}
+          sub={`${o.waitlistNotInvited} not invited · ${o.waitlist7d} new this week · ${o.waitlistBeta} via /beta`}
           onClick={() => go("waitlist")}
         />
         <Stat
@@ -1255,6 +1269,16 @@ function AccountsTab({
                 <span>
                   Setup {a.setupDone}/{a.setupTotal}
                 </span>
+                {a.offerQualified ? (
+                  <span className="font-semibold text-forest">
+                    Beta offer earned
+                  </span>
+                ) : (
+                  <span>
+                    Beta offer {Math.min(a.offerCurrent, 8)}/8 wks
+                    {a.setupComplete ? "" : " · setup to finish"}
+                  </span>
+                )}
                 <span>
                   Team {a.team}
                   {a.invites ? ` (+${a.invites} invited)` : ""}
@@ -2211,6 +2235,7 @@ function WaitlistTab({
         </p>
       )}
       {error && <p className="text-sm text-red-700">{error}</p>}
+      <SignupSources rows={rows} />
       <div className="flex flex-wrap gap-1">
         {(
           [
@@ -2248,11 +2273,10 @@ function WaitlistTab({
               .filter(Boolean)
               .join(" · ")}
           </div>
-          {r.heard_from && (
-            <div className="text-xs text-bark">
-              Heard about us: {r.heard_from}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-bark">
+            <span className="pill">{sourceLabel(r.source)}</span>
+            {r.heard_from && <span>Heard about us: {r.heard_from}</span>}
+          </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {r.invited_at && (
               <span className="text-xs text-forest">
@@ -2297,6 +2321,82 @@ function WaitlistTab({
         </article>
       ))}
     </div>
+  );
+}
+
+/** Where beta signups come from: /beta links (?from=instagram…), the home page, or before tracking began. */
+function SignupSources({ rows }: { rows: WaitlistRow[] }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const counts = useMemo(() => sourceCounts(rows, new Date()), [rows]);
+  const tracked = rows.some((r) => r.source !== undefined);
+  const base =
+    typeof window === "undefined" ? "/beta" : `${window.location.origin}/beta`;
+  const links: [string, string][] = [
+    ["Instagram", `${base}?from=instagram`],
+    ["Facebook", `${base}?from=facebook`],
+    ["Email or text", `${base}?from=email`],
+    ["Plain", base],
+  ];
+  const copy = (url: string) => {
+    navigator.clipboard.writeText(url).catch(() => {});
+    setCopied(url);
+    setTimeout(() => setCopied(null), 1600);
+  };
+  return (
+    <section className="card space-y-2 p-3 text-sm">
+      <h3 className="font-semibold">Where signups come from</h3>
+      {!tracked && rows.length > 0 && (
+        <p className="text-xs text-amber-800">
+          Sources need a one-time database update
+          (supabase/migrations/20261219000000_waitlist_source.sql). Until then
+          signups save without one.
+        </p>
+      )}
+      {counts.length === 0 ? (
+        <p className="text-xs text-bark">No signups yet.</p>
+      ) : (
+        <table className="w-full text-xs">
+          <thead className="text-left text-bark">
+            <tr>
+              <th className="py-1 font-normal">Source</th>
+              <th className="py-1 text-right font-normal">Signups</th>
+              <th className="py-1 text-right font-normal">This week</th>
+              <th className="py-1 text-right font-normal">Invited</th>
+            </tr>
+          </thead>
+          <tbody>
+            {counts.map((c) => (
+              <tr key={c.source} className="border-t border-line">
+                <td className="py-1">{c.label}</td>
+                <td className="py-1 text-right font-semibold">{c.total}</td>
+                <td className="py-1 text-right">{c.last7d || ""}</td>
+                <td className="py-1 text-right">{c.invited || ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="border-t border-line pt-2">
+        <p className="text-xs text-bark">
+          Share links (any <code>?from=</code> word works, e.g.
+          ?from=quail-forever):
+        </p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {links.map(([l, url]) => (
+            <button
+              key={url}
+              type="button"
+              className="btn-secondary min-h-0 px-2.5 py-1 text-xs"
+              onClick={() => copy(url)}
+              title={url}
+            >
+              <Icon name="content_copy" className="text-[16px]" />{" "}
+              {copied === url ? "Copied" : l}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 

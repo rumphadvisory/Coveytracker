@@ -16,6 +16,7 @@ app/
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
   admin/page.tsx        # Command center (platform admins only): overview, map, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
+  beta/page.tsx         # Public beta tester signup (share link): pitch, beta offer, WaitlistForm tagged source "beta[:from]"
   help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
   demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 11 steps, Home briefing to season decisions
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
@@ -167,11 +168,15 @@ tests/                  # node:test unit tests for lib/ logic
   `localTimestamp`, notes + "Weather: …" line, course from the outline it falls in). Scout's log excludes hunt marks.
 - Log hunt for an earlier date fetches that morning's weather (8 AM) via `fetchPastConditions`: forecast API with
   start/end_date for the last 6 days, archive API for older dates.
-- Public routes are `/`, `/login`, `/demo`, `/help`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);
+- Public routes are `/`, `/login`, `/demo`, `/help`, `/beta`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);
   everything else requires sign-in and redirects to `/login?next=…`.
 - Invite-only accounts: Supabase "Before User Created" auth hook → `public.hook_invite_only(event)` allows a new email only
   if it has a property invite or a waitlist row with invited_at (command center → Invite). Existing users unaffected.
   Enabled in the dashboard (Authentication → Auth Hooks); LoginForm maps "Not invited" to a friendly message.
+- Beta signup link: `/beta?from=instagram` (any slug, lib/signupSource.ts cleanFrom) saves waitlist.source "beta:instagram"
+  ("beta" bare, "home" from the home page form) and prefills "How did you hear". Command center → Waitlist shows
+  "Where signups come from" (sourceCounts) with copyable share links and a source pill per row; Overview's Waitlist tile
+  shows new this week and via /beta. Before the waitlist_source migration the form saves without source.
 - Waitlist (`public.waitlist`): anon may INSERT only; no select policy, so the list is only visible in
   the Supabase dashboard. Duplicate emails (23505) are treated as "already on the list".
 - Scouting uses `gps_marks`: coveys are `type 'covey'` with `category` seen/heard/flushed and optional
@@ -234,6 +239,12 @@ tests/                  # node:test unit tests for lib/ logic
   strips EXIF/GPS. Credit is anonymous by state ("Shared by a CoveyTracker member in Alabama") unless tag_me with a handle; never
   a place name or coordinates (`locationWarnings` flags them). Command center → Stories: signed photo links, copy Instagram/Facebook
   text (`postText`), approve / mark posted / decline; tab badge = new stories.
+- Beta tester offer (lib/betaOffer.ts; Help "What is the beta tester offer?"): engaged testers keep every feature for good.
+  Qualify = setup complete (setupSteps except team/offline) + a run of 8+ weeks of activity with no more than one empty week
+  between active weeks (hunts, marks, scout notes, counts, done habitat work). Command center → Accounts shows
+  "Beta offer X/8 wks" or "Beta offer earned" per place (accountSummaries offer* fields).
+  Home: components/BetaOfferStrip (owners/managers): 8 dots, setup steps left or weeks so far, "How it works" → /help#beta-offer
+  (Help opens the answer named in the hash); hidden once earned and dismissed (localStorage coveytracker:beta-offer-seen:*).
 - Weekly records (components/StreakCard, a quiet strip under the Covey map in Conserve; lib/streak.ts): weeks in a row (Mon–Sun) with anything logged on the property
   (hunts, marks of any type, counts, done habitat work; pending outbox rows count). 2 rest weeks per season (Aug–Jul) cover
   missed weeks automatically; the current week never breaks it, only adds. Milestones 4/8/12/26/52 get a small one-time

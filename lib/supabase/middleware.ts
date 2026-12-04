@@ -4,7 +4,7 @@ import type { Database } from "@/types/database";
 import { SUPABASE_KEY, SUPABASE_URL, supabaseConfigured } from "./env";
 
 // The marketing site, demo and sign-in are public; everything else is the app.
-const PUBLIC_PATHS = ["/", "/login", "/demo", "/help", "/auth", "/robots.txt", "/unsubscribe", "/api/unsubscribe"];
+const PUBLIC_PATHS = ["/", "/login", "/demo", "/help", "/beta", "/auth", "/robots.txt", "/unsubscribe", "/api/unsubscribe"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

@@ -52,8 +52,8 @@ test("account summaries roll up setup and activity", () => {
   assert.equal(u.find((x) => x.id === "u2")!.properties.length, 2);
   assert.equal(u.find((x) => x.id === "u2")!.lastSeen, "2026-11-27T09:00:00Z");
 
-  const o = overview({ now: new Date("2026-11-29T00:00:00Z"), accounts: a, users, activity, tickets: [{ status: "new" }, { status: "closed" }], events: [{ kind: "error", created_at: "2026-11-28T00:00:00Z" }], waitlist: [{ invited_at: null }, { invited_at: "x" }] });
-  assert.deepEqual(o, { accounts: 2, activeAccounts7d: 1, users: 3, newUsers7d: 1, hunts7d: 1, marks7d: 2, openTickets: 1, errors7d: 1, waitlist: 2, waitlistNotInvited: 1 });
+  const o = overview({ now: new Date("2026-11-29T00:00:00Z"), accounts: a, users, activity, tickets: [{ status: "new" }, { status: "closed" }], events: [{ kind: "error", created_at: "2026-11-28T00:00:00Z" }], waitlist: [{ invited_at: null, created_at: "2026-11-27T00:00:00Z", source: "beta:instagram" }, { invited_at: "x", created_at: "2026-10-01T00:00:00Z", source: "home" }] });
+  assert.deepEqual(o, { accounts: 2, activeAccounts7d: 1, users: 3, newUsers7d: 1, hunts7d: 1, marks7d: 2, openTickets: 1, errors7d: 1, waitlist: 2, waitlistNotInvited: 1, waitlist7d: 1, waitlistBeta: 1 });
 });
 
 test("trouble groups line up repeats", () => {
