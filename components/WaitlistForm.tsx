@@ -21,7 +21,15 @@ const ROLES: [WaitlistRole, string][] = [
   ["other", "Other"],
 ];
 
-export default function WaitlistForm() {
+export default function WaitlistForm({
+  source = "home",
+  heardFrom = "",
+}: {
+  /** Where the signup came from ("home", "beta", "beta:instagram"), shown in the Command center. */
+  source?: string;
+  /** Prefill for "How did you hear about us?" (e.g. Instagram from /beta?from=instagram). */
+  heardFrom?: string;
+} = {}) {
   const [f, setF] = useState({
     name: "",
     email: "",
@@ -29,7 +37,7 @@ export default function WaitlistForm() {
     state: "",
     acres: "",
     role: "",
-    heard_from: "",
+    heard_from: heardFrom,
   });
   const [trap, setTrap] = useState(""); // hidden field: people never fill it in, bots usually do
   const [busy, setBusy] = useState(false);
@@ -53,9 +61,19 @@ export default function WaitlistForm() {
       acres: f.acres || null,
       role: (f.role || null) as WaitlistRole | null,
       heard_from: f.heard_from.trim() || null,
+      source,
     };
     const sb = createClient();
     let { error } = await sb.from("waitlist").insert(row);
+    // Before the waitlist_source migration is applied, save without the source.
+    if (
+      error &&
+      /source/.test(error.message) &&
+      /column|schema/i.test(error.message)
+    )
+      ({ error } = await sb
+        .from("waitlist")
+        .insert({ ...row, source: undefined }));
     // Before the "hunter" role migration is applied, save hunters as "other" (the acres answer still says so).
     if (error?.code === "23514" && row.role === "hunter")
       ({ error } = await sb.from("waitlist").insert({ ...row, role: "other" }));

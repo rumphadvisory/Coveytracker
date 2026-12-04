@@ -1,6 +1,7 @@
 // Command center summaries: per-account roll-ups, drop-offs, grouped trouble signals and the
 // overview numbers. Pure functions over rows the admin can read; used by /admin.
 import { setupSteps } from "./setup.ts";
+import { fromBetaPage } from "./signupSource.ts";
 import {
   OFFER_SETUP_SKIP,
   offerProgress,
@@ -285,6 +286,9 @@ export interface Overview {
   errors7d: number;
   waitlist: number;
   waitlistNotInvited: number;
+  /** Signups in the last 7 days, and how many of all signups came through the /beta page. */
+  waitlist7d: number;
+  waitlistBeta: number;
 }
 
 export function overview(input: {
@@ -294,7 +298,7 @@ export function overview(input: {
   activity: Activity[];
   tickets: { status: string }[];
   events: { kind: string; created_at: string }[];
-  waitlist: { invited_at?: string | null }[];
+  waitlist: { invited_at?: string | null; created_at?: string; source?: string | null }[];
 }): Overview {
   const weekAgo = new Date(input.now.getTime() - 7 * 86_400_000).toISOString();
   const recent = (at: string | null | undefined) => !!at && at >= weekAgo;
@@ -315,6 +319,8 @@ export function overview(input: {
     errors7d: input.events.filter((e) => recent(e.created_at)).length,
     waitlist: input.waitlist.length,
     waitlistNotInvited: input.waitlist.filter((w) => !w.invited_at).length,
+    waitlist7d: input.waitlist.filter((w) => recent(w.created_at)).length,
+    waitlistBeta: input.waitlist.filter((w) => fromBetaPage(w.source)).length,
   };
 }
 
