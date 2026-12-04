@@ -234,6 +234,10 @@ tests/                  # node:test unit tests for lib/ logic
   strips EXIF/GPS. Credit is anonymous by state ("Shared by a CoveyTracker member in Alabama") unless tag_me with a handle; never
   a place name or coordinates (`locationWarnings` flags them). Command center → Stories: signed photo links, copy Instagram/Facebook
   text (`postText`), approve / mark posted / decline; tab badge = new stories.
+- Beta tester offer (lib/betaOffer.ts; Help "What is the beta tester offer?"): engaged testers keep every feature for good.
+  Qualify = setup complete (setupSteps except team/offline) + a run of 8+ weeks of activity with no more than one empty week
+  between active weeks (hunts, marks, scout notes, counts, done habitat work). Command center → Accounts shows
+  "Beta offer X/8 wks" or "Beta offer earned" per place (accountSummaries offer* fields).
 - Weekly records (components/StreakCard, a quiet strip under the Covey map in Conserve; lib/streak.ts): weeks in a row (Mon–Sun) with anything logged on the property
   (hunts, marks of any type, counts, done habitat work; pending outbox rows count). 2 rest weeks per season (Aug–Jul) cover
   missed weeks automatically; the current week never breaks it, only adds. Milestones 4/8/12/26/52 get a small one-time

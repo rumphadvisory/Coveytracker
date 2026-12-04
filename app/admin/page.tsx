@@ -74,6 +74,8 @@ const TABS: [Tab, string, string][] = [
 ];
 
 interface Data {
+  /** Finished habitat jobs (for the beta tester offer). */
+  habitat: { property_id: string; date: string | null }[];
   properties: AdminProperty[];
   members: AdminMember[];
   invites: { property_id: string; email: string; role: string }[];
@@ -188,6 +190,7 @@ function AdminApp() {
         waitlist,
         admins,
         coachingSent,
+        habitat,
       ] = await Promise.all([
         q<AdminProperty[]>(sb.from("properties").select("*").limit(5000)),
         q<AdminMember[]>(
@@ -264,6 +267,14 @@ function AdminApp() {
             .order("at", { ascending: false })
             .limit(5000),
         ),
+        // Finished habitat jobs count toward the beta tester offer; empty if the table isn't there.
+        Promise.resolve(
+          sb
+            .from("habitat_work")
+            .select("property_id,date")
+            .eq("status", "done")
+            .limit(20000),
+        ).then((r) => (r.error ? [] : ((r.data ?? []) as Data["habitat"]))),
       ]);
       setData({
         properties,
@@ -280,6 +291,7 @@ function AdminApp() {
         waitlist,
         admins,
         coachingSent,
+        habitat,
       });
       setLoadedAt(new Date());
     } catch (e) {
@@ -359,6 +371,7 @@ function AdminApp() {
       ),
       activity,
       season,
+      habitat: data.habitat,
     });
     const coaching = coachAll(
       buildTesters({
@@ -1255,6 +1268,16 @@ function AccountsTab({
                 <span>
                   Setup {a.setupDone}/{a.setupTotal}
                 </span>
+                {a.offerQualified ? (
+                  <span className="font-semibold text-forest">
+                    Beta offer earned
+                  </span>
+                ) : (
+                  <span>
+                    Beta offer {Math.min(a.offerCurrent, 8)}/8 wks
+                    {a.setupComplete ? "" : " · setup to finish"}
+                  </span>
+                )}
                 <span>
                   Team {a.team}
                   {a.invites ? ` (+${a.invites} invited)` : ""}

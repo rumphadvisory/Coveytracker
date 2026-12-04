@@ -31,6 +31,11 @@ export const FAQ: FaqSection[] = [
         linkText: "Take the 3-minute tour",
       },
       {
+        id: "beta-offer",
+        q: "What is the beta tester offer?",
+        a: "Beta testers who engage keep every feature of CoveyTracker for good, at no cost, for as long as their account stays active. To qualify: (1) complete setup: your place's location, outline and courses (not needed on public land or a lease), your dogs, and your season dates; inviting a team and saving offline maps are optional. (2) Then log hunt or conservation activity every week or every other week for 2 months during the beta. Anything counts: a hunt, a covey or dog contact, a scout note, a covey count or a finished habitat job, by anyone on your team. A gap of more than one empty week starts the 2 months over. We track it for you, so there's nothing to sign up for.",
+      },
+      {
         id: "join",
         q: "How do I get access?",
         a: "CoveyTracker is invite-only during the beta. Join the free beta on the home page and we'll be in touch. If someone on your plantation already uses it, ask them to invite you in Manage → Team, then sign in with that exact email: you'll get an 8-digit code and land on their property.",
@@ -265,7 +270,7 @@ export const FAQ: FaqSection[] = [
       },
       {
         id: "streak",
-        q: "What does \"weeks of steady records\" on the Covey map mean?",
+        q: 'What does "weeks of steady records" on the Covey map mean?',
         a: "It counts the weeks in a row that something was logged on your property: a hunt, a covey, a dog contact, a scout note, a covey count or a finished habitat job. Weeks run Monday to Sunday, so a weekend hunt counts for its week, and everyone on the team adds to it. Each season (August to July) you get two rest weeks that cover a missed week automatically, so a rained-out week doesn't end it. Steady records are what make the population trend, harvest budget and reports trustworthy.",
         href: "/map",
         linkText: "Open the Covey map",
@@ -287,10 +292,21 @@ export const FAQ: FaqSection[] = [
 ];
 
 /** Questions matching a search (question and answer text), keeping section order. */
-export function searchFaq(query: string, sections: FaqSection[] = FAQ): FaqSection[] {
-  const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+export function searchFaq(
+  query: string,
+  sections: FaqSection[] = FAQ,
+): FaqSection[] {
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length > 1);
   if (!words.length) return sections;
   return sections
-    .map((s) => ({ ...s, items: s.items.filter((i) => words.every((w) => `${i.q} ${i.a}`.toLowerCase().includes(w))) }))
+    .map((s) => ({
+      ...s,
+      items: s.items.filter((i) =>
+        words.every((w) => `${i.q} ${i.a}`.toLowerCase().includes(w)),
+      ),
+    }))
     .filter((s) => s.items.length > 0);
 }
