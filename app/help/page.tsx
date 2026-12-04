@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import ContactForm, { TOPICS } from "@/components/ContactForm";
 import Icon from "@/components/Icon";
 import { searchFaq } from "@/lib/faq";
@@ -12,6 +12,14 @@ import type { SupportTopic } from "@/types/database";
 function Help() {
   const params = useSearchParams();
   const [q, setQ] = useState("");
+  // A link to one answer (/help#beta-offer) opens it.
+  const [hash, setHash] = useState("");
+  useEffect(() => {
+    const read = () => setHash(window.location.hash.slice(1));
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
   const results = useMemo(() => searchFaq(q), [q]);
   const topicParam = params.get("topic");
   const initialTopic = (TOPICS.some(([t]) => t === topicParam) ? topicParam : "question") as SupportTopic;
@@ -65,7 +73,7 @@ function Help() {
             </h2>
             <div className="card divide-y divide-line p-0">
               {s.items.map((i) => (
-                <details key={i.id} id={i.id} className="group px-4 py-3" open={!!q}>
+                <details key={i.id} id={i.id} className="group scroll-mt-6 px-4 py-3" open={!!q || hash === i.id}>
                   <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-ink">
                     <span className="flex-1">{i.q}</span>
                     <Icon name="expand_more" className="text-bark transition group-open:rotate-180" />

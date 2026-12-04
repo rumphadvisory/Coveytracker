@@ -13,7 +13,8 @@ import InstallBanner from "@/components/InstallBanner";
 import SupportAccessNotice from "@/components/SupportAccessNotice";
 import FarmOverview from "@/components/FarmOverview";
 import { useCachedQuery } from "@/components/useCachedQuery";
-import { useCounts, useMarks } from "@/components/useCounts";
+import { useCounts, useHabitat, useMarks } from "@/components/useCounts";
+import BetaOfferStrip from "@/components/BetaOfferStrip";
 import { useHunts } from "@/components/useHunts";
 import { ALL } from "@/lib/data";
 import { DEFAULT_HARVEST_RATE, harvestLine } from "@/lib/harvest";
@@ -60,6 +61,17 @@ export default function HomePage() {
   const { hunts } = useHunts(ALL);
   const { counts } = useCounts(ALL);
   const { marks } = useMarks(ALL);
+  const { work } = useHabitat();
+  // Anything logged on the place counts toward the beta tester offer.
+  const activityDates = useMemo(
+    () => [
+      ...(hunts ?? []).map((h) => h.date),
+      ...(marks ?? []).map((m) => m.timestamp),
+      ...(counts ?? []).map((c) => c.date),
+      ...(work ?? []).filter((w) => w.status === "done").map((w) => w.date),
+    ],
+    [hunts, marks, counts, work],
+  );
   const [editSeason, setEditSeason] = useState(false);
 
   const hasCenter = property.lat != null && property.lng != null;
@@ -214,6 +226,8 @@ export default function HomePage() {
             ?.scrollIntoView({ behavior: "smooth" })
         )}
       />
+
+      <BetaOfferStrip dates={activityDates} seasonConfirmed={eff.confirmed} />
 
       {/* Season status */}
       <section id="season" className="card space-y-2">

@@ -238,6 +238,8 @@ tests/                  # node:test unit tests for lib/ logic
   Qualify = setup complete (setupSteps except team/offline) + a run of 8+ weeks of activity with no more than one empty week
   between active weeks (hunts, marks, scout notes, counts, done habitat work). Command center → Accounts shows
   "Beta offer X/8 wks" or "Beta offer earned" per place (accountSummaries offer* fields).
+  Home: components/BetaOfferStrip (owners/managers): 8 dots, setup steps left or weeks so far, "How it works" → /help#beta-offer
+  (Help opens the answer named in the hash); hidden once earned and dismissed (localStorage coveytracker:beta-offer-seen:*).
 - Weekly records (components/StreakCard, a quiet strip under the Covey map in Conserve; lib/streak.ts): weeks in a row (Mon–Sun) with anything logged on the property
   (hunts, marks of any type, counts, done habitat work; pending outbox rows count). 2 rest weeks per season (Aug–Jul) cover
   missed weeks automatically; the current week never breaks it, only adds. Milestones 4/8/12/26/52 get a small one-time
