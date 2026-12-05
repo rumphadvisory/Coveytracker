@@ -15,6 +15,7 @@ import { useOutbox } from "@/components/QueueSync";
 import { currentSeason } from "@/lib/seasons";
 import { fetchConditions, huntWeatherFields } from "@/lib/weather";
 import { isReadOnlyError } from "@/lib/support";
+import { SIGHTING_COUNTS, SIGHTING_HOW, SPECIES, speciesInfo, sightingTitle, type SightingHow } from "@/lib/species";
 
 const FRESH_FIX_MS = 20_000;
 
@@ -35,8 +36,9 @@ export default function FieldPage() {
   const [fix, setFix] = useState<Fix | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<null | "covey" | "contact" | "start">(null);
+  const [busy, setBusy] = useState<null | "covey" | "contact" | "sighting" | "start">(null);
   const [picker, setPicker] = useState(false);
+  const [game, setGame] = useState<null | { how: SightingHow; count: number | null }>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const fixRef = useRef<Fix | null>(null);
@@ -118,7 +120,11 @@ export default function FieldPage() {
     return getPosition();
   }
 
-  async function mark(type: "covey" | "contact", dogId: string | null = null) {
+  async function mark(
+    type: "covey" | "contact" | "sighting",
+    dogId: string | null = null,
+    sighting?: { species: string; how: SightingHow; count: number | null },
+  ) {
     if (!session) return;
     setBusy(type);
     setError(null);
@@ -132,6 +138,7 @@ export default function FieldPage() {
         lng: f.lng,
         accuracy: f.accuracy,
         timestamp: new Date().toISOString(),
+        ...(sighting ? { species: sighting.species, how: sighting.how, count: sighting.count } : {}),
       };
       // Saved on the phone first, uploaded by QueueSync — works with no signal.
       enqueue(
@@ -148,18 +155,26 @@ export default function FieldPage() {
         season: session.season,
         timestamp: m.timestamp,
         hunt_id: null,
+        ...(sighting ? { species: sighting.species, category: sighting.how, birds: sighting.count } : {}),
         }),
       );
       update({ ...session, marks: [...session.marks, m] });
       flush();
       navigator.vibrate?.(60);
-      setFlash(type === "covey" ? "Covey marked" : `Contact: ${dogName(dogId)}`);
+      setFlash(
+        type === "covey"
+          ? "Covey marked"
+          : sighting
+            ? `${sightingTitle({ species: sighting.species, category: sighting.how, birds: sighting.count })} marked`
+            : `Contact: ${dogName(dogId)}`,
+      );
       setTimeout(() => setFlash(null), 1600);
     } catch (e) {
       setError(isReadOnlyError(e) ? errorMessage(e) : `Couldn't get a GPS fix: ${errorMessage(e)}`);
     } finally {
       setBusy(null);
       setPicker(false);
+      setGame(null);
     }
   }
 
@@ -261,7 +276,8 @@ export default function FieldPage() {
 
   // ---- Active hunt ---------------------------------------------------------
   const coveys = session.marks.filter((m) => m.type === "covey").length;
-  const contacts = session.marks.length - coveys;
+  const contacts = session.marks.filter((m) => m.type === "contact").length;
+  const sightings = session.marks.filter((m) => m.type === "sighting").length;
 
   return (
     <div className="mx-auto max-w-md space-y-3">
@@ -299,6 +315,16 @@ export default function FieldPage() {
         </button>
       </div>
 
+      <button
+        type="button"
+        onClick={() => setGame({ how: "flushed", count: null })}
+        disabled={busy !== null}
+        className="btn-secondary w-full"
+      >
+        <Icon name="flutter_dash" /> Other game: woodcock, turkey, coyote…
+        {sightings > 0 && <span className="pill ml-1">{sightings}</span>}
+      </button>
+
       {flash && (
         <div className="rounded-xl bg-ink px-4 py-2 text-center text-sm font-semibold text-white">
           <Icon name="check_circle" className="mr-1 text-[18px]" />
@@ -319,10 +345,16 @@ export default function FieldPage() {
               <li key={m.id} className="flex items-center gap-3 px-4 py-2 text-sm">
                 <span
                   className="h-3 w-3 shrink-0 rounded-full border-2 border-white shadow"
-                  style={{ background: m.type === "covey" ? "#e76624" : "#257de0" }}
+                  style={{ background: m.type === "covey" ? "#e76624" : m.type === "sighting" ? speciesInfo(m.species).color : "#257de0" }}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="font-medium">{m.type === "covey" ? "Covey" : `Contact · ${dogName(m.dogId)}`}</div>
+                  <div className="font-medium">
+                    {m.type === "covey"
+                      ? "Covey"
+                      : m.type === "sighting"
+                        ? sightingTitle({ species: m.species, category: m.how, birds: m.count })
+                        : `Contact · ${dogName(m.dogId)}`}
+                  </div>
                   <div className="truncate text-xs text-bark">
                     {new Date(m.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} ·{" "}
                     {formatCoord(m.lat, m.lng)}
@@ -349,6 +381,66 @@ export default function FieldPage() {
       <button className="btn-ghost w-full text-xs" onClick={discard}>
         Discard session
       </button>
+
+      {game && (
+        <div className="fixed inset-0 z-[1100] flex items-end bg-black/40" onClick={() => setGame(null)}>
+          <div
+            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5"
+            style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center">
+              <h2 className="h-section">Other game</h2>
+              <button className="ml-auto p-1 text-bark" onClick={() => setGame(null)} aria-label="Close">
+                <Icon name="close" />
+              </button>
+            </div>
+            <div className="mb-2 grid grid-cols-3 gap-2">
+              {SIGHTING_HOW.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => setGame({ ...game, how: h.id })}
+                  className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl border text-sm font-semibold ${
+                    game.how === h.id ? "border-forest bg-forest text-white" : "border-line bg-white"
+                  }`}
+                >
+                  <Icon name={h.icon} className="text-[18px]" /> {h.label}
+                </button>
+              ))}
+            </div>
+            <div className="mb-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-bark">How many:</span>
+              {SIGHTING_COUNTS.map((n) => (
+                <button
+                  key={String(n)}
+                  type="button"
+                  onClick={() => setGame({ ...game, count: n })}
+                  className={`chip min-h-0 px-2.5 py-1 text-xs ${game.count === n ? "chip-on" : ""}`}
+                >
+                  {n == null ? "Not counted" : n === 25 ? "25+" : n}
+                </button>
+              ))}
+            </div>
+            <p className="mb-2 text-xs text-bark">Tap what you saw to mark it here.</p>
+            <div className="grid grid-cols-2 gap-2">
+              {SPECIES.map((sp) => (
+                <button
+                  key={sp.id}
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => mark("sighting", null, { species: sp.id, how: game.how, count: game.count })}
+                  className="flex min-h-[52px] items-center gap-2 rounded-2xl border-2 px-3 text-left text-sm font-semibold"
+                  style={{ borderColor: `${sp.color}55`, color: sp.color }}
+                >
+                  <Icon name={busy === "sighting" ? "progress_activity" : sp.icon} fill className="text-[20px]" />
+                  <span className="leading-tight text-ink">{sp.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {picker && (
         <div className="fixed inset-0 z-[1100] flex items-end bg-black/40" onClick={() => setPicker(false)}>

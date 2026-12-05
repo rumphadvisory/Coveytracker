@@ -1,5 +1,6 @@
 "use client";
 
+import { sightingTally, speciesInfo, tallyText } from "@/lib/species";
 import { isHunterPlace } from "@/lib/places";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
@@ -116,6 +117,7 @@ export default function MapPage() {
   const coveys = marks.filter((m) => m.type === "covey");
   const contacts = marks.filter((m) => m.type === "contact");
   const notes = marks.filter((m) => m.type === "scout");
+  const sightings = marks.filter((m) => m.type === "sighting");
   const shownCounts = (counts ?? []).filter((c) => c.lat != null && c.lng != null && inRange(c.date, range) && onCourse(c.course_id));
   const shownWork = (work ?? []).filter((w) => w.area?.length && inRange(w.date, range) && onCourse(w.course_id));
   const huntDate = useMemo(() => new Map((hunts ?? []).map((h) => [h.id, h.date])), [hunts]);
@@ -179,7 +181,7 @@ export default function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layers.routes, tracksQ.data, range, course, dogs]);
 
-  const markLayer = marks.filter((m) => (m.type === "covey" && layers.coveys) || (m.type === "contact" && layers.contacts));
+  const markLayer = marks.filter((m) => (m.type === "covey" && layers.coveys) || (m.type === "contact" && layers.contacts) || (m.type === "sighting" && layers.game));
   const countOf: Record<LayerKey, number | null> = {
     parcels: (property.boundary ?? []).filter((p) => p.rings?.[0]?.length).length,
     courses: courses.filter((c) => c.boundary?.length && onCourse(c.id)).length,
@@ -189,6 +191,7 @@ export default function MapPage() {
     routes: layers.routes ? shownTracks.length : null,
     counts: shownCounts.length,
     scout: notes.length,
+    game: sightings.length,
   };
   const onCount = LAYERS.filter((l) => layers[l.key]).length;
 
@@ -220,6 +223,7 @@ export default function MapPage() {
         )}
         <span className="text-xs text-bark">
           {coveys.length} covey{coveys.length === 1 ? "" : "s"} · {contacts.length} contact{contacts.length === 1 ? "" : "s"}
+          {sightings.length > 0 && ` · ${tallyText(sightingTally(sightings))}`}
         </span>
       </div>
 
@@ -291,6 +295,14 @@ function Swatch({ k }: { k: LayerKey }) {
     );
   if (k === "contacts") return <span className="h-3.5 w-3.5 shrink-0 rounded-full bg-contact" />;
   if (k === "routes") return <span className="h-1.5 w-5 shrink-0 rounded-full bg-[#ffd400] ring-1 ring-ink/40" />;
+  if (k === "game")
+    return (
+      <span className="flex shrink-0 gap-0.5">
+        <span className="h-3 w-3 rounded-full" style={{ background: speciesInfo("woodcock").color }} />
+        <span className="h-3 w-3 rounded-full" style={{ background: speciesInfo("turkey").color }} />
+        <span className="h-3 w-3 rounded-full" style={{ background: speciesInfo("coyote").color }} />
+      </span>
+    );
   if (k === "counts") return <span className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ background: COUNT_COLOR }} />;
   return <span className="h-3.5 w-3.5 shrink-0 rounded-full bg-forest" />;
 }

@@ -91,6 +91,7 @@ lib/
   layers.ts             # Map layers (LAYERS, DEFAULT_LAYERS, parseLayers) + time ranges (rangeFor, seasonRange, inRange)
   walk.ts               # Walk-the-boundary GPS: acceptFix, bestRecentFix, simplifyPath, closeLoop, accuracyLabel
   habitat.ts            # Habitat kinds, acres, season totals, burn rotation by course, burned share, plan
+  species.ts            # Other game sightings: SPECIES (woodcock, dove, turkey, ducks, predators…), sightingTitle, sightingTally
   insights.ts           # Season → management decisions (best course, harvest pressure, trend, reproduction, dogs, hunt quality)
   demoData.ts           # Seeded sample plantation for /demo
 public/sw.js            # Service worker: network-first pages, cache-first static assets/fonts, saved USGS tiles
@@ -179,6 +180,10 @@ tests/                  # node:test unit tests for lib/ logic
   shows new this week and via /beta. Before the waitlist_source migration the form saves without source.
 - Waitlist (`public.waitlist`): anon may INSERT only; no select policy, so the list is only visible in
   the Supabase dashboard. Duplicate emails (23505) are treated as "already on the list".
+- Other game sightings (lib/species.ts): gps_marks type 'sighting' with `species` (SPECIES id), `category` = how
+  (flushed|seen|heard), `birds` = how many (≤999). Field Mode "Other game" sheet (pick how/count, tap a species; part of the
+  session, attached to the hunt), Scout → Record "Other game", hunt page timeline + tally, Covey map layer "game", MapView
+  draws them in the species color. Quail stats only count covey/contact, so sightings never touch them. Migration 20261220.
 - Scouting uses `gps_marks`: coveys are `type 'covey'` with `category` seen/heard/flushed and optional
   `birds`; habitat notes are `type 'scout'` with a `category` from `NOTE_CATEGORIES` (lib/scouting.ts).
   Both go through the outbox, hunt_id/dog_id null; course_id set only if the fix is inside a course outline.

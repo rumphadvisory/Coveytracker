@@ -10,7 +10,7 @@ export type ParcelStatus = "active" | "development" | "not_hunted";
 /** A named outline. On properties these are the farm's parcels (id + status); on courses, the course outline. */
 export type BoundaryShape = { name: string; rings: LngLat[][]; id?: string; status?: ParcelStatus };
 /** covey / contact from hunts and scouting; scout = a habitat or property note from Scout. */
-export type MarkType = "covey" | "contact" | "scout";
+export type MarkType = "covey" | "contact" | "scout" | "sighting";
 
 // Generated = `generated always` columns, which can't be written. Columns with defaults
 // (id, created_at, …) stay optional on Insert.
