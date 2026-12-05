@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acceptFix, accuracyLabel, bestRecentFix, closeLoop, metres, simplifyPath } from "../lib/walk.ts";
+import { acceptFix, accuracyLabel, bestRecentFix, bufferLine, closeLoop, metres, pathLength, simplifyPath } from "../lib/walk.ts";
+import { totalAcres } from "../lib/geo.ts";
 
 const fix = (lat: number, lng: number, accuracy: number, timestamp = 0) => ({ lat, lng, accuracy, timestamp });
 
@@ -52,4 +53,28 @@ test("accuracy labels in plain words", () => {
   assert.equal(accuracyLabel(4).good, true);
   assert.match(accuracyLabel(40).text, /weak/);
   assert.match(accuracyLabel(null).text, /Finding/);
+});
+
+const strip = (ring: [number, number][]) => [{ name: "s", rings: [ring.map(([lat, lng]) => [lng, lat] as [number, number])] }];
+
+test("a walked strip becomes length × width", () => {
+  // About 400 m due north, 6.1 m (20 ft) wide ≈ 2440 m² ≈ 0.60 acres.
+  const line: [number, number][] = [[31.95, -85.7], [31.952, -85.7], [31.9536, -85.7]];
+  assert.ok(Math.abs(pathLength(line) - 400.7) < 1);
+  const ring = bufferLine(line, 6.096);
+  assert.equal(ring.length, 6);
+  const acres = totalAcres(strip(ring));
+  assert.ok(Math.abs(acres - 0.6) < 0.02, `got ${acres}`);
+});
+
+test("a bent strip keeps its width around the corner", () => {
+  // 200 m north, then 200 m east, 10 m wide ≈ 4000 m² (≈ 0.99 acres).
+  const line: [number, number][] = [[31.95, -85.7], [31.951797, -85.7], [31.951797, -85.697885]];
+  const acres = totalAcres(strip(bufferLine(line, 10)));
+  assert.ok(Math.abs(acres - 0.99) < 0.03, `got ${acres}`);
+});
+
+test("a strip needs two points and a width", () => {
+  assert.deepEqual(bufferLine([[31.95, -85.7]], 6), []);
+  assert.deepEqual(bufferLine([[31.95, -85.7], [31.951, -85.7]], 0), []);
 });
