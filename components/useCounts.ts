@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { fetchCounts, fetchHabitat, fetchMarks, pendingCounts, pendingHabitat, pendingMarks, withPending, type Pending } from "@/lib/data";
-import type { CoveyCountRow, GpsMarkRow, HabitatWorkRow } from "@/types/database";
+import { fetchCounts, fetchDoveShoots, fetchHabitat, pendingDoveShoots, fetchMarks, pendingCounts, pendingHabitat, pendingMarks, withPending, type Pending } from "@/lib/data";
+import type { CoveyCountRow, DoveShootRow, GpsMarkRow, HabitatWorkRow } from "@/types/database";
 import { useProperty } from "./PropertyProvider";
 import { useCachedQuery } from "./useCachedQuery";
 
@@ -40,4 +40,16 @@ export function useHabitat() {
     [q.data, q.bump, property.id],
   );
   return { work, error: q.error, offline: q.offline, reload: q.reload };
+}
+
+/** All dove shoots for the place: cached copy first, then server; plus shoots still on the phone. */
+export function useDoveShoots() {
+  const { sb, property } = useProperty();
+  const q = useCachedQuery(`dove:${property.id}`, () => fetchDoveShoots(sb, property.id));
+  const shoots = useMemo<Pending<DoveShootRow>[] | null>(
+    () => (q.data ? withPending(q.data, pendingDoveShoots(property.id)) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q.data, q.bump, property.id],
+  );
+  return { shoots, error: q.error, offline: q.offline, reload: q.reload };
 }

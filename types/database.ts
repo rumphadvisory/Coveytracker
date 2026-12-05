@@ -274,6 +274,34 @@ export type HabitatWorkRow = {
   created_at: string;
 };
 
+export type DoveShootRow = {
+  id: string;
+  property_id: string;
+  season: string;
+  date: string;
+  /** Field name as typed or taken from a course/parcel. */
+  field: string | null;
+  course_id: string | null;
+  parcel_id: string | null;
+  lat: number | null;
+  lng: number | null;
+  /** Party totals. */
+  guns: number;
+  birds: number;
+  shells: number | null;
+  /** The logger's own birds and shells (from the live counter). */
+  my_birds: number | null;
+  my_shells: number | null;
+  hours: number | null;
+  started_at: string | null;
+  weather: string | null;
+  temperature: string | null;
+  wind: string | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
 export type WaitlistRole = "owner" | "manager" | "dog_man" | "hunter" | "other";
 
 export type SupportTopic = "question" | "problem" | "idea" | "account" | "research" | "other";
@@ -369,6 +397,7 @@ export type Database = {
       kennel_members: Table<KennelMemberRow, "kennel_id" | "user_id">;
       property_guest_dogs: Table<PropertyGuestDogRow, "property_id" | "dog_id">;
       habitat_work: Table<HabitatWorkRow, "property_id" | "season" | "kind">;
+      dove_shoots: Table<DoveShootRow, "property_id" | "season">;
       coaching_settings: Table<CoachingSettingsRow, "id">;
       notification_prefs: Table<NotificationPrefsRow, never, "token">;
       field_stories: Table<FieldStoryRow, "caption" | "consent", "id" | "created_at">;

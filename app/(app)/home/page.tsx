@@ -13,7 +13,7 @@ import InstallBanner from "@/components/InstallBanner";
 import SupportAccessNotice from "@/components/SupportAccessNotice";
 import FarmOverview from "@/components/FarmOverview";
 import { useCachedQuery } from "@/components/useCachedQuery";
-import { useCounts, useHabitat, useMarks } from "@/components/useCounts";
+import { useCounts, useDoveShoots, useHabitat, useMarks } from "@/components/useCounts";
 import BetaOfferStrip from "@/components/BetaOfferStrip";
 import { useHunts } from "@/components/useHunts";
 import { ALL } from "@/lib/data";
@@ -62,6 +62,7 @@ export default function HomePage() {
   const { counts } = useCounts(ALL);
   const { marks } = useMarks(ALL);
   const { work } = useHabitat();
+  const { shoots: dove } = useDoveShoots();
   // Anything logged on the place counts toward the beta tester offer.
   const activityDates = useMemo(
     () => [
@@ -69,8 +70,9 @@ export default function HomePage() {
       ...(marks ?? []).map((m) => m.timestamp),
       ...(counts ?? []).map((c) => c.date),
       ...(work ?? []).filter((w) => w.status === "done").map((w) => w.date),
+      ...(dove ?? []).map((d) => d.date),
     ],
-    [hunts, marks, counts, work],
+    [hunts, marks, counts, work, dove],
   );
   const [editSeason, setEditSeason] = useState(false);
 
