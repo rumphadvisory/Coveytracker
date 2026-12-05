@@ -87,7 +87,13 @@ export function enqueue(propertyId: string, ...newOps: Op[]) {
     else ops.push(op);
   }
   save(propertyId, ops);
+  // Something was recorded: components/Kudos turns it into a short note about what it adds to the record.
+  if (typeof window !== "undefined" && typeof CustomEvent !== "undefined")
+    window.dispatchEvent(new CustomEvent(RECORDED_EVENT, { detail: { propertyId, ops: newOps } }));
 }
+
+/** Fired by enqueue() with { propertyId, ops } for every user save. */
+export const RECORDED_EVENT = "ct:recorded";
 
 export const insertOp = (propertyId: string, table: OutboxTable, row: Row): InsertOp => ({
   kind: "insert",
