@@ -261,6 +261,12 @@ tests/                  # node:test unit tests for lib/ logic
   (hunts, marks of any type, counts, done habitat work; pending outbox rows count). 2 rest weeks per season (Aug–Jul) cover
   missed weeks automatically; the current week never breaks it, only adds. Milestones 4/8/12/26/52 get a small one-time
   note (localStorage `coveytracker:streak-cheer:*`). Framed around better conservation records, not a game: no alarms.
+- Kudos (lib/kudos.ts + components/Kudos, mounted in the app layout): `enqueue()` fires `ct:recorded` {propertyId, ops} and a
+  short note slides up: fact ("Discing recorded · 0.8 ac") + one line on what it adds to the record. Priority: firsts → steady-week
+  milestones (4/8/12/26/52) → round numbers (coveys 10/25/50…, hunts 5/10/25…, habitat acres 10/25/50…, doves 50/100…) → "N weeks of
+  steady records." (only on the week's first record, 2+ weeks) + season context. Specific numbers about the land, never "Great job",
+  no exclamation points or emoji; one note per save, 5 s (7 s milestones), tap to dismiss. Silent for Field Mode marks (the logged
+  hunt gets the note). History hooks mount only while a note is due; with no history on the phone it claims nothing beyond the fact.
 - Feedback: components/FeedbackButton in the Nav header on every app page opens ContactForm (topic idea, page attached);
   rendered through a portal because the header's backdrop blur traps fixed overlays.
 - Kennels: dogs belong to a kennel (`dogs.kennel_id`), not the land. Each property has a home kennel
