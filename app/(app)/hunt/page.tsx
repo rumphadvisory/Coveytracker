@@ -1,5 +1,6 @@
 "use client";
 
+import { sightingTally, sightingTitle, speciesInfo, tallyText } from "@/lib/species";
 import ShareStory from "@/components/ShareStory";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -302,7 +303,7 @@ function HuntDetail({ id }: { id: string }) {
   }
 
   async function removeMark(m: PendingRow<GpsMarkRow>) {
-    if (!confirm(`Delete this ${m.type === "covey" ? "covey" : "contact"} mark?`)) return;
+    if (!confirm(`Delete this ${m.type === "covey" ? "covey" : m.type === "sighting" ? "sighting" : "contact"} mark?`)) return;
     if (m._pending) return void removeQueuedRow(property.id, m.id);
     const { data, error } = await sb.from("gps_marks").delete().eq("id", m.id).select("id");
     if (error) return setError(error.message);
@@ -558,6 +559,9 @@ function HuntDetail({ id }: { id: string }) {
 
       <section className="card mt-4">
         <h2 className="h-section mb-2">Timeline</h2>
+        {marks.some((m) => m.type === "sighting") && (
+          <p className="mb-2 text-sm text-bark">Other game: {tallyText(sightingTally(marks))}</p>
+        )}
         {marks.length === 0 ? (
           <p className="text-sm text-bark">No GPS marks on this hunt. Marks come from Field Mode, or from marking along a GPS track below the map.</p>
         ) : (
@@ -569,9 +573,11 @@ function HuntDetail({ id }: { id: string }) {
                   <span className="w-16 shrink-0 tabular-nums text-bark">
                     {new Date(m.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                   </span>
-                  <span className="mt-1 h-3 w-3 shrink-0 rounded-full border-2 border-white shadow" style={{ background: m.type === "covey" ? "#e76624" : "#257de0" }} />
+                  <span className="mt-1 h-3 w-3 shrink-0 rounded-full border-2 border-white shadow" style={{ background: m.type === "covey" ? "#e76624" : m.type === "sighting" ? speciesInfo(m.species).color : "#257de0" }} />
                   <span className="flex-1">
-                    {m.type === "covey"
+                    {m.type === "sighting"
+                      ? sightingTitle(m)
+                      : m.type === "covey"
                       ? m.category === "pointed"
                         ? "Covey pointed"
                         : m.category === "flushed"

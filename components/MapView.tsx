@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { scoutTitle } from "@/lib/scouting";
+import { sightingTitle, speciesInfo } from "@/lib/species";
 import type * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { DEFAULT_CENTER, type Fix } from "@/lib/gps";
@@ -395,6 +396,26 @@ export default function MapView({
     marksLayer.current.clearLayers();
     const pts: L.LatLngExpression[] = [];
     for (const m of marks) {
+      // Other game (woodcock, turkey, coyote…): a smaller dot in the species' color.
+      if (m.type === "sighting") {
+        Lf.circleMarker([m.lat, m.lng], {
+          radius: 6,
+          color: "#fff",
+          weight: 2,
+          fillColor: speciesInfo(m.species).color,
+          fillOpacity: 0.95,
+        })
+          .bindPopup(
+            popupNode(sightingTitle(m), [
+              ...(m.course_id ? [`Course: ${courseName(m.course_id)}`] : []),
+              new Date(m.timestamp).toLocaleString(),
+              ...(m.notes ? [m.notes] : []),
+            ]),
+          )
+          .addTo(marksLayer.current);
+        pts.push([m.lat, m.lng]);
+        continue;
+      }
       const color =
         m.type === "covey" ? MARK_COLORS.covey : MARK_COLORS.contact;
       const lines = [

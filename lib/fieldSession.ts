@@ -5,8 +5,12 @@
 
 export interface SessionMark {
   id: string;
-  type: "covey" | "contact";
+  type: "covey" | "contact" | "sighting";
   dogId: string | null;
+  /** Sightings: species id (lib/species.ts), how (flushed/seen/heard) and how many. */
+  species?: string;
+  how?: string;
+  count?: number | null;
   lat: number;
   lng: number;
   accuracy: number | null;

@@ -33,6 +33,16 @@ import { seasonForDate } from "@/lib/seasons";
 import { farmParcels, parcelAt } from "@/lib/parcels";
 import type { GpsMarkRow } from "@/types/database";
 import { isReadOnlyError } from "@/lib/support";
+import {
+  SIGHTING_COUNTS,
+  SIGHTING_HOW,
+  SPECIES,
+  sightingTally,
+  sightingTitle,
+  speciesInfo,
+  tallyText,
+  type SightingHow,
+} from "@/lib/species";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
@@ -51,7 +61,8 @@ notify pgrst, 'reload schema';`;
 type Tab = "record" | "map" | "plan";
 type Sheet =
   | { kind: "covey"; fix: Fix; how: CoveyHow; birds: number | null; note: string }
-  | { kind: "note"; fix: Fix; category: NoteCategory | null; note: string };
+  | { kind: "note"; fix: Fix; category: NoteCategory | null; note: string }
+  | { kind: "game"; fix: Fix; species: string | null; how: SightingHow; birds: number | null; note: string };
 
 const time = (iso: string) =>
   new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -66,7 +77,7 @@ export default function ScoutPage() {
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [busy, setBusy] = useState<null | "covey" | "note">(null);
+  const [busy, setBusy] = useState<null | "covey" | "note" | "game">(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [dbReady, setDbReady] = useState<boolean | null>(null);
@@ -109,10 +120,12 @@ export default function ScoutPage() {
   const marks = useMemo(() => (loaded ?? []).filter((m) => !removed.has(m.id)), [loaded, removed]);
   const coveys = useMemo(() => marks.filter((m) => m.type === "covey"), [marks]);
   const notes = useMemo(() => marks.filter((m) => m.type === "scout"), [marks]);
+  const sightings = useMemo(() => marks.filter((m) => m.type === "sighting"), [marks]);
+  const tally = useMemo(() => sightingTally(sightings), [sightings]);
   // What was recorded in Scout (coveys with how-found, and notes), newest first.
   const scouted = useMemo(
     // Hunt marks placed along a GPS track also carry a category; they belong to their hunt, not this log.
-    () => marks.filter((m) => m.type === "scout" || (m.type === "covey" && m.category && !m.hunt_id)).sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
+    () => marks.filter((m) => m.type === "scout" || (m.type === "sighting" && !m.hunt_id) || (m.type === "covey" && m.category && !m.hunt_id)).sort((a, b) => b.timestamp.localeCompare(a.timestamp)),
     [marks],
   );
   const queuedIds = new Set(ops.filter((o) => o.kind === "insert" && o.table === "gps_marks").map((o) => o.id));
@@ -147,7 +160,7 @@ export default function ScoutPage() {
   }
 
   /** The spot is taken when the button is tapped, then details are filled in. */
-  async function open(kind: "covey" | "note") {
+  async function open(kind: "covey" | "note" | "game") {
     setBusy(kind);
     setError(null);
     try {
@@ -156,7 +169,9 @@ export default function ScoutPage() {
       setSheet(
         kind === "covey"
           ? { kind, fix: f, how: "seen", birds: null, note: "" }
-          : { kind, fix: f, category: null, note: "" },
+          : kind === "game"
+            ? { kind, fix: f, species: null, how: "flushed", birds: null, note: "" }
+            : { kind, fix: f, category: null, note: "" },
       );
     } catch (e) {
       setError(isReadOnlyError(e) ? errorMessage(e) : `Couldn't get a GPS fix: ${errorMessage(e)}`);
@@ -168,13 +183,15 @@ export default function ScoutPage() {
   function save() {
     if (!sheet) return;
     if (sheet.kind === "note" && !sheet.category) return;
+    if (sheet.kind === "game" && !sheet.species) return;
     const ts = new Date().toISOString();
     const row: Partial<GpsMarkRow> & Pick<GpsMarkRow, "id" | "property_id" | "type" | "lat" | "lng" | "season"> = {
       id: crypto.randomUUID(),
       property_id: property.id,
-      type: sheet.kind === "covey" ? "covey" : "scout",
-      category: sheet.kind === "covey" ? sheet.how : sheet.category,
-      birds: sheet.kind === "covey" ? sheet.birds : null,
+      type: sheet.kind === "covey" ? "covey" : sheet.kind === "game" ? "sighting" : "scout",
+      category: sheet.kind === "note" ? sheet.category : sheet.how,
+      birds: sheet.kind === "note" ? null : sheet.birds,
+      ...(sheet.kind === "game" ? { species: sheet.species! } : {}),
       lat: sheet.fix.lat,
       lng: sheet.fix.lng,
       accuracy: sheet.fix.accuracy,
@@ -189,13 +206,19 @@ export default function ScoutPage() {
     // Saved on the phone first and uploaded in the background — works with no signal.
     enqueue(property.id, insertOp(property.id, "gps_marks", row));
     flush();
-    setFlash(sheet.kind === "covey" ? "Covey saved" : `${NOTE_CATEGORIES[sheet.category!].label} saved`);
+    setFlash(
+      sheet.kind === "covey"
+        ? "Covey saved"
+        : sheet.kind === "game"
+          ? `${speciesInfo(sheet.species).label} saved`
+          : `${NOTE_CATEGORIES[sheet.category!].label} saved`,
+    );
     setTimeout(() => setFlash(null), 1600);
     setSheet(null);
   }
 
   async function remove(m: GpsMarkRow) {
-    if (!confirm(`Delete this ${scoutTitle(m).toLowerCase()}?`)) return;
+    if (!confirm(`Delete this ${(m.type === "sighting" ? sightingTitle(m) : scoutTitle(m)).toLowerCase()}?`)) return;
     if (!removeQueuedRow(property.id, m.id)) {
       const { error } = await sb.from("gps_marks").delete().eq("id", m.id);
       if (error) return setError(errorMessage(error));
@@ -316,6 +339,11 @@ export default function ScoutPage() {
             </button>
           </div>
 
+          <button type="button" className="btn-secondary w-full" disabled={busy !== null} onClick={() => open("game")}>
+            <Icon name={busy === "game" ? "progress_activity" : "flutter_dash"} className={busy === "game" ? "animate-spin" : ""} /> Other game:
+            woodcock, turkey, dove, coyote…
+          </button>
+
           {past ? (
             <PastCovey
               areas={areas}
@@ -346,6 +374,12 @@ export default function ScoutPage() {
             <Stat label="Notes" value={notes.length} />
             <Stat label="Hotspots" value={plan.hotspots.length} />
           </div>
+          {tally.length > 0 && (
+            <p className="text-sm text-bark">
+              <Icon name="flutter_dash" className="mr-1 align-middle text-[18px] text-forest" />
+              Other game recorded: {tallyText(tally)}
+            </p>
+          )}
 
           <div className="card p-0">
             <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
@@ -360,7 +394,12 @@ export default function ScoutPage() {
             ) : (
               <ul className="divide-y divide-line">
                 {list.map((m) => {
-                  const info = m.type === "scout" ? NOTE_CATEGORIES[isNoteCategory(m.category) ? m.category : "other"] : null;
+                  const info =
+                    m.type === "scout"
+                      ? NOTE_CATEGORIES[isNoteCategory(m.category) ? m.category : "other"]
+                      : m.type === "sighting"
+                        ? { color: speciesInfo(m.species).color, icon: speciesInfo(m.species).icon }
+                        : null;
                   const pending = queuedIds.has(m.id);
                   return (
                     <li key={m.id} className="flex items-start gap-3 px-4 py-2.5 text-sm">
@@ -372,8 +411,8 @@ export default function ScoutPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="font-medium">
-                          {scoutTitle(m)}
-                          {m.birds ? <span className="font-normal text-bark"> · ~{m.birds} birds</span> : null}
+                          {m.type === "sighting" ? sightingTitle(m) : scoutTitle(m)}
+                          {m.birds && m.type !== "sighting" ? <span className="font-normal text-bark"> · ~{m.birds} birds</span> : null}
                         </div>
                         {m.notes && <div className="text-ink/80">{m.notes}</div>}
                         <div className="truncate text-xs text-bark">
@@ -408,7 +447,7 @@ export default function ScoutPage() {
           <MapView
             homeLabel={isHunterPlace(property) ? "Center" : undefined}
             className="h-[calc(100dvh-340px)] min-h-[340px]"
-            marks={coveys}
+            marks={[...coveys, ...sightings]}
             extraPoints={notePoints}
             fix={fix}
             areas={areas}
@@ -420,6 +459,9 @@ export default function ScoutPage() {
           />
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-bark">
             <Legend color={COVEY} label={`Covey (${coveys.length})`} />
+            {tally.map((t) => (
+              <Legend key={t.species.id} color={t.species.color} label={`${t.species.label} (${t.sightings})`} />
+            ))}
             {NOTE_ORDER.filter((c) => notes.some((n) => (isNoteCategory(n.category) ? n.category : "other") === c)).map((c) => (
               <Legend key={c} color={NOTE_CATEGORIES[c].color} label={NOTE_CATEGORIES[c].label} />
             ))}
@@ -565,7 +607,7 @@ export default function ScoutPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-1 flex items-center">
-              <h2 className="h-section">{sheet.kind === "covey" ? "Covey" : "Habitat note"}</h2>
+              <h2 className="h-section">{sheet.kind === "covey" ? "Covey" : sheet.kind === "game" ? "Other game" : "Habitat note"}</h2>
               <button className="ml-auto p-1 text-bark" onClick={() => setSheet(null)} aria-label="Close">
                 <Icon name="close" />
               </button>
@@ -574,7 +616,61 @@ export default function ScoutPage() {
               <Icon name="gps_fixed" className="text-[14px]" /> {formatCoord(sheet.fix.lat, sheet.fix.lng)} ±{Math.round(sheet.fix.accuracy)} m
             </p>
 
-            {sheet.kind === "covey" ? (
+            {sheet.kind === "game" ? (
+              <>
+                <span className="label">What did you see?</span>
+                <div className="mb-3 grid grid-cols-2 gap-2">
+                  {SPECIES.map((sp) => {
+                    const on = sheet.species === sp.id;
+                    return (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        onClick={() => setSheet({ ...sheet, species: sp.id })}
+                        className={`flex min-h-[48px] items-center gap-2 rounded-xl border px-2.5 text-left text-sm font-semibold ${
+                          on ? "text-white" : "border-line bg-white"
+                        }`}
+                        style={on ? { background: sp.color, borderColor: sp.color } : undefined}
+                      >
+                        <span style={on ? undefined : { color: sp.color }}>
+                          <Icon name={sp.icon} fill className="text-[20px]" />
+                        </span>
+                        <span className="leading-tight">{sp.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="label">How?</span>
+                <div className="mb-3 grid grid-cols-3 gap-2">
+                  {SIGHTING_HOW.map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      onClick={() => setSheet({ ...sheet, how: h.id })}
+                      className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border text-sm font-semibold ${
+                        sheet.how === h.id ? "border-forest bg-forest text-white" : "border-line bg-white"
+                      }`}
+                    >
+                      <Icon name={h.icon} className="text-[20px]" />
+                      {h.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="label">How many?</span>
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {SIGHTING_COUNTS.map((n) => (
+                    <button
+                      key={String(n)}
+                      type="button"
+                      onClick={() => setSheet({ ...sheet, birds: n })}
+                      className={`chip ${sheet.birds === n ? "chip-on" : ""}`}
+                    >
+                      {n == null ? "Not counted" : n === 25 ? "25+" : n}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : sheet.kind === "covey" ? (
               <>
                 <span className="label">How did you find it?</span>
                 <div className="mb-3 grid grid-cols-3 gap-2">
@@ -638,11 +734,17 @@ export default function ScoutPage() {
               id="scout-note"
               rows={2}
               className="input mb-3"
-              placeholder={sheet.kind === "covey" ? "e.g. ran into the plum thicket by the pond" : "e.g. broomsedge too thick, burn this spring"}
+              placeholder={
+                sheet.kind === "covey"
+                  ? "e.g. ran into the plum thicket by the pond"
+                  : sheet.kind === "game"
+                    ? "e.g. two woodcock in the creek bottom"
+                    : "e.g. broomsedge too thick, burn this spring"
+              }
               value={sheet.note}
               onChange={(e) => setSheet({ ...sheet, note: e.target.value })}
             />
-            <button className="btn-primary h-14 w-full text-base" disabled={sheet.kind === "note" && !sheet.category} onClick={save}>
+            <button className="btn-primary h-14 w-full text-base" disabled={(sheet.kind === "note" && !sheet.category) || (sheet.kind === "game" && !sheet.species)} onClick={save}>
               <Icon name="check" /> Save
             </button>
           </div>
