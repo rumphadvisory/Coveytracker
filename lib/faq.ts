@@ -8,6 +8,8 @@ export interface FaqItem {
   /** Optional in-app link that shows the thing being described. */
   href?: string;
   linkText?: string;
+  /** Optional short how-to clip in /public (muted, plays inline), with a poster image. */
+  video?: { src: string; poster: string; label: string };
 }
 
 export interface FaqSection {
@@ -173,9 +175,17 @@ export const FAQ: FaqSection[] = [
       {
         id: "habitat",
         q: "How do I record a burn or other habitat work?",
-        a: "Conserve, then Habitat work. Pick the kind of work (prescribed fire, mowing, discing, food plot, timber, herbicide, predator control, water), Already done or Planned, the date, and where: draw the area on the map, choose a whole course or parcel, or just type the acres. It saves with no signal. Burn rotation shows when each course was last burned and how much of the property burned this season.",
+        a: "Conserve, then Habitat work. Pick the kind of work (prescribed fire, mowing, discing, food plot, timber, herbicide, predator control, water), Already done or Planned, the date, and where: draw the area on the map, choose a whole course or parcel, walk a strip end to end, or just type the acres. It saves with no signal. Burn rotation shows when each course was last burned and how much of the property burned this season.",
         href: "/habitat",
         linkText: "Open Habitat work",
+      },
+      {
+        id: "strip",
+        q: "How do I map a disc strip, mowed lane or firebreak by walking it?",
+        a: "Conserve, then Habitat work. Pick the work (discing, mowing, food plot…), then under Where choose Walk it end to end. Set the strip's width in feet (about 20 ft for one disc pass), stand at one end and tap Start walking. Walk down the middle of the strip; the map traces your path. Tap Finish at the far end and the acres are figured from length × width. Tap Save. Keep the screen on while you walk; it works with no signal and uploads when you're back in range.",
+        href: "/habitat",
+        linkText: "Open Habitat work",
+        video: { src: "/help/walk-a-strip.mp4", poster: "/help/walk-a-strip.jpg", label: "How to walk a disc strip in CoveyTracker" },
       },
     ],
   },
