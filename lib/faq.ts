@@ -103,6 +103,20 @@ export const FAQ: FaqSection[] = [
         linkText: "Draw courses",
       },
       {
+        id: "dove",
+        q: "Can I track dove shoots?",
+        a: "Yes. Hunt → Dove. Start a shoot on the field for a big Bird down / Miss counter that tracks your birds against the daily bag of 15 and your shells per bird, with no signal needed. Finish with the number of guns and the party's birds. Or log a past shoot. Dove shows birds per gun and shells per bird for the season, ranks your fields, and has a field prep timeline (sunflowers, millet, mowing strips). Doves you see while scouting go in Scout → Other game.",
+        href: "/dove",
+        linkText: "Open Dove",
+      },
+      {
+        id: "game",
+        q: "Can I record woodcock, turkeys or other game I see?",
+        a: "Yes. In Field Mode tap Other game under the big buttons, pick flushed, seen or heard and how many, then tap the species. In Scout use Other game. Sightings show on the hunt page and on the Covey map's Other game layer, and never change your quail numbers.",
+        href: "/scout",
+        linkText: "Open Scout",
+      },
+      {
         id: "scout",
         q: "We don't have courses or dogs yet. Can we still use it?",
         a: "Yes, use Scout. Walk the property and tap Covey or Habitat note. CoveyTracker finds covey hotspots, shows what's unscouted and builds a development plan you can share.",

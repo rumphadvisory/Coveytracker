@@ -29,6 +29,7 @@ app/
     field/page.tsx      # Field Mode (GPS marking)
     scout/page.tsx      # Scout: coveys + habitat notes with no hunt/dog/course; Map; Plan (development plan)
     log/page.tsx        # Hunt logger wizard (?from=field pre-fills from the field session)
+    dove/page.tsx       # Dove: live Bird down / Miss counter (localStorage ct:dove:*), finish sheet, past shoot, season + fields, prep
     hunts/page.tsx      # Hunt list with filters (each links to /hunt?id=…)
     hunt/page.tsx       # One hunt: map (course, marks, Garmin dog tracks), summary, dogs vs season, timeline, GPX upload
     dogs/page.tsx       # Dog performance on this property's ground (guests marked)
@@ -91,6 +92,7 @@ lib/
   layers.ts             # Map layers (LAYERS, DEFAULT_LAYERS, parseLayers) + time ranges (rangeFor, seasonRange, inRange)
   walk.ts               # Walk-the-boundary GPS: acceptFix, bestRecentFix, simplifyPath, closeLoop, accuracyLabel
   habitat.ts            # Habitat kinds, acres, season totals, burn rotation by course, burned share, plan
+  dove.ts               # Dove: DOVE_BAG 15, doveTotals, fieldStats, live counter (tap/undo/liveHours), prepTimeline
   species.ts            # Other game sightings: SPECIES (woodcock, dove, turkey, ducks, predators…), sightingTitle, sightingTally
   insights.ts           # Season → management decisions (best course, harvest pressure, trend, reproduction, dogs, hunt quality)
   demoData.ts           # Seeded sample plantation for /demo
@@ -184,6 +186,10 @@ tests/                  # node:test unit tests for lib/ logic
   (flushed|seen|heard), `birds` = how many (≤999). Field Mode "Other game" sheet (pick how/count, tap a species; part of the
   session, attached to the hunt), Scout → Record "Other game", hunt page timeline + tally, Covey map layer "game", MapView
   draws them in the species color. Quail stats only count covey/contact, so sightings never touch them. Migration 20261220.
+- Dove module (`public.dove_shoots`, migration 20261221): one row per shoot: field (text, matched to a course/parcel by
+  name or GPS), guns, party birds/shells, my_birds/my_shells from the live counter, hours, weather. Inserted through the
+  outbox ("dove_shoots" OutboxTable); useDoveShoots (cached + pending). RLS like habitat_work; merge/split wrappers move
+  it with the land. Hunt → Dove (all place kinds). Dove shoots count toward the weekly record and beta offer on Home/Map.
 - Scouting uses `gps_marks`: coveys are `type 'covey'` with `category` seen/heard/flushed and optional
   `birds`; habitat notes are `type 'scout'` with a `category` from `NOTE_CATEGORIES` (lib/scouting.ts).
   Both go through the outbox, hunt_id/dog_id null; course_id set only if the fix is inside a course outline.

@@ -17,6 +17,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/field", label: "Start hunt", icon: "my_location" },
       { href: "/log", label: "Log hunt", icon: "edit_note" },
       { href: "/hunts", label: "Hunts", icon: "list_alt" },
+      { href: "/dove", label: "Dove", icon: "flutter_dash" },
       { href: "/courses", label: "Courses", icon: "landscape" },
       { href: "/dogs", label: "Dogs", icon: "pets" },
       { href: "/kennels", label: "Kennels", icon: "cottage" },

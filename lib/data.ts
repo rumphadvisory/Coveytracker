@@ -1,7 +1,7 @@
 // Query helpers. All reads are scoped to a property and filtered further by RLS.
 import type { Supabase } from "@/lib/supabase/client";
 import { queuedRows } from "@/lib/outbox";
-import type { CoveyCountRow, DogRunRow, GpsMarkRow, HabitatWorkRow, HuntRow, HuntWithRuns } from "@/types/database";
+import type { CoveyCountRow, DogRunRow, DoveShootRow, GpsMarkRow, HabitatWorkRow, HuntRow, HuntWithRuns } from "@/types/database";
 
 export const ALL = "all";
 
@@ -119,6 +119,21 @@ export async function fetchHabitat(sb: Supabase, propertyId: string): Promise<Ha
 
 export function pendingHabitat(propertyId: string): Pending<HabitatWorkRow>[] {
   return queuedRows<HabitatWorkRow>(propertyId, "habitat_work").map((h) => ({ ...h, created_at: h.created_at ?? new Date().toISOString(), _pending: true }));
+}
+
+export async function fetchDoveShoots(sb: Supabase, propertyId: string): Promise<DoveShootRow[]> {
+  const { data, error } = await sb
+    .from("dove_shoots")
+    .select("*")
+    .eq("property_id", propertyId)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as DoveShootRow[];
+}
+
+export function pendingDoveShoots(propertyId: string): Pending<DoveShootRow>[] {
+  return queuedRows<DoveShootRow>(propertyId, "dove_shoots").map((d) => ({ ...d, created_at: d.created_at ?? new Date().toISOString(), _pending: true }));
 }
 
 /** Server rows plus queued ones, without duplicates (a row can be in both mid-upload). */
