@@ -79,6 +79,19 @@ function Help() {
                     <Icon name="expand_more" className="text-bark transition group-open:rotate-180" />
                   </summary>
                   <p className="mt-2 text-sm text-bark">{i.a}</p>
+                  {i.video && (
+                    <video
+                      className="mt-3 w-full max-w-sm rounded-2xl border border-line"
+                      src={i.video.src}
+                      poster={i.video.poster}
+                      aria-label={i.video.label}
+                      controls
+                      muted
+                      playsInline
+                      loop
+                      preload="none"
+                    />
+                  )}
                   {i.href && (
                     <Link href={i.href} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-forest">
                       {i.linkText ?? "Open"} <Icon name="arrow_forward" className="text-[16px]" />

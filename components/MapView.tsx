@@ -643,7 +643,7 @@ export default function MapView({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-line ${className}`}
+      className={`relative isolate overflow-hidden rounded-2xl border border-line ${className}`}
     >
       <div ref={containerRef} className="h-full w-full" />
       <div

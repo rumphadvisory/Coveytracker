@@ -18,6 +18,7 @@ app/
   admin/page.tsx        # Command center (platform admins only): overview, map, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
   beta/page.tsx         # Public beta tester signup (share link): pitch, beta offer, WaitlistForm tagged source "beta[:from]"
   help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
+                        #   FaqItem.video plays a short muted how-to clip from public/help/ (e.g. walk-a-strip.mp4 + poster)
   demo/page.tsx         # Public guided tour on sample data (lib/demoData.ts): 11 steps, Home briefing to season decisions
   robots.ts             # Private beta: disallow all crawlers (root layout also sets noindex)
   auth/callback/        # Magic link + token_hash exchange
