@@ -271,7 +271,9 @@ tests/                  # node:test unit tests for lib/ logic
   their own URLs (offline caching depends on it); a new page must be added to a section's items. Admin-only tabs
   use `adminOnly`. Weather has no top-level tab: Home, Hunt forecast (/weather) and pages that need it show it.
 - Habitat work (`public.habitat_work`): one row per job (kind burn|mow|disc|food_plot|timber|herbicide|predator|water|other,
-  status done|planned, date/season, acres, optional `area` (BoundaryShape[]), lat/lng, parcel_id, course_id). Inserts and
+  status done|planned, date/season, acres, optional `area` (BoundaryShape[]), lat/lng, parcel_id, course_id).
+  Where = draw (tap corners), walk (a strip: walk end to end, pick a width in ft; `bufferLine` turns the path into the area,
+  notes get "Walked strip: N ft long × W ft wide"), a whole course or parcel, or none. Inserts and
   "mark done" go through the outbox. Belongs to the land: merge_properties/split_parcel wrap `*_inner` and move it too.
 - Places and hunter mode (lib/places.ts): `properties.kind` property|public_land|lease|preserve (default property).
   Public land and leases are hunter places: nav hides LAND_ONLY_PAGES (/counts, /habitat, /harvest), Conserve reads

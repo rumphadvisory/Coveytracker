@@ -124,6 +124,8 @@ interface Props {
   areas?: MapArea[];
   /** Corner points of an outline being drawn ([lat, lng]). */
   draft?: [number, number][];
+  /** Draw the draft as an open line (a walked strip) with dots only at its ends. */
+  draftOpen?: boolean;
   /** Tap on the map (used for drawing outlines). */
   onMapClick?: (lat: number, lng: number) => void;
   /** Dog GPS tracks (e.g. from Garmin collars), drawn as colored lines under the marks. */
@@ -200,6 +202,7 @@ export default function MapView({
   home,
   areas = [],
   draft,
+  draftOpen = false,
   onMapClick,
   tracks = [],
   focus,
@@ -376,12 +379,12 @@ export default function MapView({
         t.points.forEach((p) => areaPts.push(p));
       }
       if (draft?.length) {
-        Lf.polyline(draft.length > 2 ? [...draft, draft[0]] : draft, {
+        Lf.polyline(draft.length > 2 && !draftOpen ? [...draft, draft[0]] : draft, {
           color: "#e76624",
           weight: 3,
           dashArray: "6 6",
         }).addTo(areasLayer.current);
-        for (const p of draft)
+        for (const p of draftOpen ? [draft[0], draft[draft.length - 1]] : draft)
           Lf.circleMarker(p, {
             radius: 6,
             color: "#fff",
@@ -634,6 +637,7 @@ export default function MapView({
     home,
     areas,
     draft,
+    draftOpen,
     tracks,
   ]);
 

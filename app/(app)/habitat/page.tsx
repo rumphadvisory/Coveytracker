@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import type { ExtraPoint, MapArea } from "@/components/MapView";
 import { useProperty } from "@/components/PropertyProvider";
@@ -12,8 +12,10 @@ import { errorMessage, type Pending } from "@/lib/data";
 import { totalAcres } from "@/lib/geo";
 import { HABITAT_KINDS, KIND_ORDER, burnUnits, burnedShare, courseAt, plannedWork, seasonTotals, workAcres, workPoint } from "@/lib/habitat";
 import { enqueue, insertOp, removeQueuedRow, SYNCED_EVENT, updateOp } from "@/lib/outbox";
+import { type Fix, watchPosition } from "@/lib/gps";
 import { farmParcels } from "@/lib/parcels";
 import { currentSeason, formatDate, seasonForDate, todayISO } from "@/lib/seasons";
+import { FT, acceptFix, accuracyLabel, bufferLine, pathLength, simplifyPath } from "@/lib/walk";
 import type { BoundaryShape, HabitatKind, HabitatWorkRow } from "@/types/database";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -21,8 +23,8 @@ const MapView = dynamic(() => import("@/components/MapView"), {
   loading: () => <div className="h-full w-full animate-pulse rounded-2xl bg-sand-dark" />,
 });
 
-/** Where the work happened: drawn on the map, a whole course or parcel, or no outline. */
-type Where = "draw" | "none" | `course:${string}` | `parcel:${string}`;
+/** Where the work happened: drawn on the map, walked as a strip, a whole course or parcel, or no outline. */
+type Where = "draw" | "walk" | "none" | `course:${string}` | `parcel:${string}`;
 
 const blank = () => ({
   kind: "burn" as HabitatKind,
@@ -30,8 +32,12 @@ const blank = () => ({
   date: todayISO(),
   where: "none" as Where,
   acres: "",
+  width: "20",
   notes: "",
 });
+
+const WIDTHS = [10, 20, 30, 40];
+const feet = (m: number) => `${Math.round(m / FT).toLocaleString()} ft`;
 
 export default function HabitatPage() {
   const { sb, property, courses, courseName, dogName, canManage, user } = useProperty();
@@ -46,6 +52,71 @@ export default function HabitatPage() {
   const mapRef = useRef<HTMLDivElement>(null);
   const today = todayISO();
 
+  // Walking a strip end to end (disc strip, mowed lane, firebreak): the path, then a width makes it an area.
+  const [line, setLine] = useState<[number, number][]>([]);
+  const [walking, setWalking] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [liveFix, setLiveFix] = useState<Fix | null>(null);
+  const [awake, setAwake] = useState<boolean | null>(null);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
+  const stopWatch = useRef<(() => void) | null>(null);
+  const wakeLock = useRef<{ release: () => Promise<void> } | null>(null);
+  const widthM = Math.max(0, Number(form.width) || 0) * FT;
+  const lineM = pathLength(line);
+
+  async function keepAwake() {
+    try {
+      const wl = (navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+      if (!wl) return setAwake(false);
+      wakeLock.current = await wl.request("screen");
+      setAwake(true);
+    } catch {
+      setAwake(false);
+    }
+  }
+  function stopWalking() {
+    stopWatch.current?.();
+    stopWatch.current = null;
+    wakeLock.current?.release().catch(() => {});
+    wakeLock.current = null;
+    setWalking(false);
+    setPaused(false);
+    setLiveFix(null);
+  }
+  useEffect(() => {
+    if (!walking) return;
+    const onVis = () => document.visibilityState === "visible" && !wakeLock.current && keepAwake();
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [walking]);
+  useEffect(() => () => stopWalking(), []); // leaving the page stops GPS
+
+  function startWalking() {
+    setForm((f) => ({ ...f, where: "walk" }));
+    setDrawing(false);
+    setLine([]);
+    setWalking(true);
+    setPaused(false);
+    setError(null);
+    keepAwake();
+    stopWatch.current = watchPosition(
+      (f) => {
+        setLiveFix(f);
+        setError(null); // a fix arrived: clear any earlier GPS hiccup
+        if (!pausedRef.current) setLine((d) => (acceptFix(d.at(-1) ?? null, f) ? [...d, [f.lat, f.lng]] : d));
+      },
+      (msg) => setError(msg),
+    );
+    requestAnimationFrame(() => mapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  }
+  function finishWalking() {
+    setLine((d) => simplifyPath(d, 1.5));
+    stopWalking();
+    navigator.vibrate?.(40);
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   const { parcels } = useMemo(() => farmParcels(property.boundary, courses), [property.boundary, courses]);
   const all = useMemo(() => work ?? [], [work]);
   const inSeason = all.filter((w) => w.season === season);
@@ -58,13 +129,17 @@ export default function HabitatPage() {
   /** The outline chosen for the entry being recorded. */
   const chosenArea = useMemo<BoundaryShape[] | null>(() => {
     if (form.where === "draw") return draft.length >= 3 ? [{ name: "Work area", rings: [draft.map(([lat, lng]) => [lng, lat] as [number, number])] }] : null;
+    if (form.where === "walk") {
+      const ring = line.length >= 2 ? bufferLine(line, widthM) : [];
+      return ring.length >= 3 ? [{ name: "Strip", rings: [ring.map(([lat, lng]) => [lng, lat] as [number, number])] }] : null;
+    }
     if (form.where.startsWith("course:")) return courses.find((c) => c.id === form.where.slice(7))?.boundary ?? null;
     if (form.where.startsWith("parcel:")) {
       const p = parcels.find((x) => x.key === form.where.slice(7));
       return p?.hasOutline ? [p.shape] : null;
     }
     return null;
-  }, [form.where, draft, courses, parcels]);
+  }, [form.where, draft, line, widthM, courses, parcels]);
   const areaAcres = chosenArea ? totalAcres(chosenArea) : 0;
 
   const areas = useMemo<MapArea[]>(() => {
@@ -79,10 +154,10 @@ export default function HabitatPage() {
           kind: w.status === "planned" ? "preview" : "course",
           fillOpacity: 0.35,
         });
-    if (chosenArea && form.where === "draw")
+    if (chosenArea && (form.where === "draw" || (form.where === "walk" && !walking)))
       list.push({ id: "new", label: `New · ${formatAcres(areaAcres)}`, color: HABITAT_KINDS[form.kind].color, shapes: chosenArea, kind: "preview" });
     return list;
-  }, [property, courses, inSeason, planned, season, chosenArea, form.where, form.kind, areaAcres]);
+  }, [property, courses, inSeason, planned, season, chosenArea, form.where, form.kind, areaAcres, walking]);
 
   // Entries with no outline show as a dot where they were recorded.
   const points = useMemo<ExtraPoint[]>(
@@ -104,6 +179,9 @@ export default function HabitatPage() {
     e.preventDefault();
     setError(null);
     if (form.where === "draw" && !chosenArea) return setError("Tap at least 3 corners on the map, then Done.");
+    if (form.where === "walk" && walking) return setError("Tap Finish when you reach the end of the strip, then Save.");
+    if (form.where === "walk" && !chosenArea)
+      return setError(widthM > 0 ? "Walk the strip first: tap Start walking at one end." : "Enter the strip's width in feet.");
     const area = chosenArea;
     const center = area ? workPoint({ area, lat: null, lng: null }) : null;
     const course = form.where.startsWith("course:") ? courses.find((c) => c.id === form.where.slice(7)) ?? null : courseAt(courses, center);
@@ -122,7 +200,10 @@ export default function HabitatPage() {
       lng: center ? +center.lng.toFixed(6) : null,
       parcel_id: parcelId,
       course_id: course?.id ?? null,
-      notes: form.notes.trim() || null,
+      notes:
+        [form.notes.trim(), form.where === "walk" && area ? `Walked strip: ${feet(lineM)} long × ${form.width} ft wide` : ""]
+          .filter(Boolean)
+          .join("\n") || null,
     };
     // Saved on the phone first, uploaded by QueueSync, so it works with no signal.
     enqueue(property.id, insertOp(property.id, "habitat_work", row));
@@ -131,6 +212,7 @@ export default function HabitatPage() {
     setForm((f) => ({ ...blank(), kind: f.kind, status: f.status }));
     setDraft([]);
     setDrawing(false);
+    setLine([]);
   }
 
   function markDone(w: HabitatWorkRow) {
@@ -168,12 +250,38 @@ export default function HabitatPage() {
           home={home}
           areas={areas}
           extraPoints={points}
-          draft={drawing ? draft : undefined}
+          draft={drawing ? draft : walking ? line : undefined}
+          draftOpen={walking}
           onMapClick={drawing ? (lat, lng) => setDraft((d) => [...d, [lat, lng]]) : undefined}
           fitKey={`${property.id}|${season}`}
-          className={`h-[45vh] min-h-[300px] ${drawing ? "ring-4 ring-covey" : ""}`}
+          className={`${walking ? "h-[65vh]" : "h-[45vh]"} min-h-[300px] ${drawing || walking ? "ring-4 ring-covey" : ""}`}
           overlay={
-            drawing ? (
+            walking ? (
+              <div className="w-[min(100%,24rem)] space-y-2 rounded-xl bg-white/95 p-2 shadow">
+                <div className="flex items-center gap-2 px-1 text-xs">
+                  <span className={`h-2.5 w-2.5 rounded-full ${accuracyLabel(liveFix?.accuracy).good ? "bg-forest" : "bg-amber-500"}`} />
+                  <span className="flex-1 font-semibold text-ink">{accuracyLabel(liveFix?.accuracy).text}</span>
+                  <span className="text-bark">{feet(lineM)}</span>
+                </div>
+                {awake === false && <p className="px-1 text-[11px] text-amber-800">Keep the screen on while you walk: GPS stops when it locks.</p>}
+                <div className="flex gap-2">
+                  <button type="button" className="btn-secondary min-h-0 flex-1 py-2 text-sm" onClick={() => setPaused((v) => !v)}>
+                    <Icon name={paused ? "play_arrow" : "pause"} /> {paused ? "Resume" : "Pause"}
+                  </button>
+                  <button type="button" className="btn-secondary min-h-0 px-2.5 py-2 text-xs" disabled={!line.length} onClick={() => setLine((d) => d.slice(0, Math.max(0, d.length - 10)))}>
+                    <Icon name="undo" className="text-[16px]" /> Undo
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" className="btn-secondary min-h-0 flex-1 py-1.5 text-xs" onClick={() => (stopWalking(), setLine([]))}>
+                    Cancel
+                  </button>
+                  <button type="button" className="btn-primary min-h-0 flex-1 py-2 text-sm" disabled={line.length < 2} onClick={finishWalking}>
+                    <Icon name="check" className="text-[16px]" /> Finish
+                  </button>
+                </div>
+              </div>
+            ) : drawing ? (
               <div className="flex items-center gap-2 rounded-xl bg-white/95 p-2 shadow">
                 <span className="flex-1 px-1 text-xs font-semibold text-ink">
                   Tap each corner · {draft.length} point{draft.length === 1 ? "" : "s"}
@@ -272,11 +380,13 @@ export default function HabitatPage() {
                 const v = e.target.value as Where;
                 if (v === "draw") return startDrawing();
                 setDrawing(false);
+                if (walking) stopWalking();
                 setForm({ ...form, where: v });
               }}
             >
               <option value="none">No outline (just the acres)</option>
               <option value="draw">Draw the area on the map…</option>
+              <option value="walk">Walk it end to end (a strip)…</option>
               {courses.length > 0 && (
                 <optgroup label="Whole course">
                   {courses.map((c) => (
@@ -302,6 +412,57 @@ export default function HabitatPage() {
               <button type="button" className="mt-1 text-xs font-semibold text-forest underline" onClick={startDrawing}>
                 {draft.length >= 3 ? "Redraw the area" : "Draw on the map"}
               </button>
+            )}
+            {form.where === "walk" && (
+              <div className="mt-2 space-y-2 rounded-xl bg-sand p-3">
+                <label className="label" htmlFor="hwidth">
+                  Strip width (feet)
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {WIDTHS.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      aria-pressed={form.width === String(w)}
+                      onClick={() => setForm({ ...form, width: String(w) })}
+                      className={`rounded-full border px-3 py-1 text-sm font-semibold ${form.width === String(w) ? "border-forest bg-forest-light text-forest-dark" : "border-line bg-white text-bark"}`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                  <input
+                    id="hwidth"
+                    type="number"
+                    inputMode="decimal"
+                    min={1}
+                    step="any"
+                    className="input w-24"
+                    value={form.width}
+                    onChange={(e) => setForm({ ...form, width: e.target.value })}
+                  />
+                </div>
+                {walking ? (
+                  <p className="text-xs text-bark">Walking… {feet(lineM)} so far. Controls are on the map.</p>
+                ) : line.length >= 2 ? (
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-bark">
+                    <span>
+                      {feet(lineM)} long × {form.width || 0} ft = <b className="text-ink">{formatAcres(areaAcres)}</b>
+                    </span>
+                    <button type="button" className="font-semibold text-forest underline" onClick={startWalking}>
+                      Walk it again
+                    </button>
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-xs text-bark">
+                      Stand at one end, tap Start walking, walk the middle of the strip to the far end, then Finish. Works with no signal; keep the screen on.
+                    </p>
+                    <button type="button" className="btn-primary w-full" onClick={startWalking}>
+                      <Icon name="directions_walk" /> Start walking
+                    </button>
+                  </>
+                )}
+              </div>
             )}
           </div>
 
