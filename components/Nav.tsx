@@ -8,7 +8,7 @@ import Icon from "./Icon";
 import FeedbackButton from "./FeedbackButton";
 import { useProperty } from "./PropertyProvider";
 import { SECTIONS, activeHref, sectionFor, sectionItems, sectionLabel } from "@/lib/nav";
-import { isHunterPlace } from "@/lib/places";
+import { isHunterPlace, placeKind } from "@/lib/places";
 import { SupportStrip } from "./SupportBanner";
 
 export default function Nav() {
@@ -33,7 +33,7 @@ export default function Nav() {
   const section = sectionFor(path);
   const current = activeHref(path);
   const hunter = isHunterPlace(property);
-  const tabs = sectionItems(section, isAdmin, hunter);
+  const tabs = sectionItems(section, isAdmin, hunter, placeKind(property) === "preserve");
   // Keep the open sub-tab in view on phones, where the row scrolls sideways.
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

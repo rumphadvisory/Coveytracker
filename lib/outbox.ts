@@ -8,7 +8,7 @@
 
 import { isViewOnly, ReadOnlyError } from "./support.ts";
 
-export type OutboxTable = "gps_marks" | "hunts" | "dog_runs" | "covey_counts" | "habitat_work" | "dove_shoots";
+export type OutboxTable = "gps_marks" | "hunts" | "dog_runs" | "covey_counts" | "habitat_work" | "dove_shoots" | "bird_lots" | "bird_releases" | "preserve_hunters";
 type Row = { id: string } & Record<string, unknown>;
 
 interface OpBase {

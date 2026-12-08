@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { fetchCounts, fetchDoveShoots, fetchHabitat, pendingDoveShoots, fetchMarks, pendingCounts, pendingHabitat, pendingMarks, withPending, type Pending } from "@/lib/data";
-import type { CoveyCountRow, DoveShootRow, GpsMarkRow, HabitatWorkRow } from "@/types/database";
+import { fetchBirdLots, fetchBirdReleases, fetchPreserveHunters, pendingLedger, fetchCounts, fetchDoveShoots, fetchHabitat, pendingDoveShoots, fetchMarks, pendingCounts, pendingHabitat, pendingMarks, withPending, type Pending } from "@/lib/data";
+import type { BirdLotRow, BirdReleaseRow, PreserveHunterRow, CoveyCountRow, DoveShootRow, GpsMarkRow, HabitatWorkRow } from "@/types/database";
 import { useProperty } from "./PropertyProvider";
 import { useCachedQuery } from "./useCachedQuery";
 
@@ -52,4 +52,39 @@ export function useDoveShoots() {
     [q.data, q.bump, property.id],
   );
   return { shoots, error: q.error, offline: q.offline, reload: q.reload };
+}
+
+/** A preserve's bird ledger: lots, releases and the hunter register (cached first, plus rows still on the phone). */
+export function useBirdLedger() {
+  const { sb, property } = useProperty();
+  const lotsQ = useCachedQuery(`birdlots:${property.id}`, () => fetchBirdLots(sb, property.id));
+  const relQ = useCachedQuery(`birdreleases:${property.id}`, () => fetchBirdReleases(sb, property.id));
+  const regQ = useCachedQuery(`preservehunters:${property.id}`, () => fetchPreserveHunters(sb, property.id));
+  const lots = useMemo<Pending<BirdLotRow>[] | null>(
+    () => (lotsQ.data ? withPending(lotsQ.data, pendingLedger<BirdLotRow>(property.id, "bird_lots")) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lotsQ.data, lotsQ.bump, property.id],
+  );
+  const releases = useMemo<Pending<BirdReleaseRow>[] | null>(
+    () => (relQ.data ? withPending(relQ.data, pendingLedger<BirdReleaseRow>(property.id, "bird_releases")) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [relQ.data, relQ.bump, property.id],
+  );
+  const register = useMemo<Pending<PreserveHunterRow>[] | null>(
+    () => (regQ.data ? withPending(regQ.data, pendingLedger<PreserveHunterRow>(property.id, "preserve_hunters")) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [regQ.data, regQ.bump, property.id],
+  );
+  return {
+    lots,
+    releases,
+    register,
+    error: lotsQ.error ?? relQ.error ?? regQ.error,
+    offline: lotsQ.offline || relQ.offline || regQ.offline,
+    reload: () => {
+      lotsQ.reload();
+      relQ.reload();
+      regQ.reload();
+    },
+  };
 }

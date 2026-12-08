@@ -1,7 +1,7 @@
 // Query helpers. All reads are scoped to a property and filtered further by RLS.
 import type { Supabase } from "@/lib/supabase/client";
 import { queuedRows } from "@/lib/outbox";
-import type { CoveyCountRow, DogRunRow, DoveShootRow, GpsMarkRow, HabitatWorkRow, HuntRow, HuntWithRuns } from "@/types/database";
+import type { BirdLotRow, BirdReleaseRow, CoveyCountRow, DogRunRow, DoveShootRow, PreserveHunterRow, GpsMarkRow, HabitatWorkRow, HuntRow, HuntWithRuns } from "@/types/database";
 
 export const ALL = "all";
 
@@ -134,6 +134,25 @@ export async function fetchDoveShoots(sb: Supabase, propertyId: string): Promise
 
 export function pendingDoveShoots(propertyId: string): Pending<DoveShootRow>[] {
   return queuedRows<DoveShootRow>(propertyId, "dove_shoots").map((d) => ({ ...d, created_at: d.created_at ?? new Date().toISOString(), _pending: true }));
+}
+
+/** Preserve bird ledger (lots bought or raised, releases, hunter register): newest first. */
+async function fetchLedger<T>(sb: Supabase, table: "bird_lots" | "bird_releases" | "preserve_hunters", dateCol: string, propertyId: string): Promise<T[]> {
+  const { data, error } = await sb
+    .from(table)
+    .select("*")
+    .eq("property_id", propertyId)
+    .order(dateCol, { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as T[];
+}
+export const fetchBirdLots = (sb: Supabase, propertyId: string) => fetchLedger<BirdLotRow>(sb, "bird_lots", "received_on", propertyId);
+export const fetchBirdReleases = (sb: Supabase, propertyId: string) => fetchLedger<BirdReleaseRow>(sb, "bird_releases", "released_on", propertyId);
+export const fetchPreserveHunters = (sb: Supabase, propertyId: string) => fetchLedger<PreserveHunterRow>(sb, "preserve_hunters", "date", propertyId);
+
+export function pendingLedger<T extends { created_at: string }>(propertyId: string, table: "bird_lots" | "bird_releases" | "preserve_hunters"): Pending<T>[] {
+  return queuedRows<T>(propertyId, table).map((r) => ({ ...r, created_at: r.created_at ?? new Date().toISOString(), _pending: true }));
 }
 
 /** Server rows plus queued ones, without duplicates (a row can be in both mid-upload). */
