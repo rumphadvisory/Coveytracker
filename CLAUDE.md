@@ -15,6 +15,7 @@ app/
   layout.tsx            # Root layout, fonts (Libre Baskerville / DM Sans), Material Symbols
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
+  admin/send/page.tsx   # Records a personal note as a coaching touch, then opens the admin's mail app
   admin/page.tsx        # Command center (platform admins only): overview, activity, map, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
   beta/page.tsx         # Public beta tester signup (share link): pitch, beta offer, WaitlistForm tagged source "beta[:from]"
   help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
@@ -248,7 +249,10 @@ tests/                  # node:test unit tests for lib/ logic
   accounts 30+ min old that never signed in (last 3 days), emails unsent alerts in one message to coaching_settings.alerts_to
   || digest_to || enabled_by's email (alerts_on switch), with action buttons (prewritten mailto notes, Command center links),
   stamps emailed_at. Activity tab: feed ("Needs a person" = signup/question/stuck_signin/story), Seen, settings, Send a test;
-  badge = unseen needing a person. Users: never-signed-in people show their touches (waitlist, invite, coaching) + sign-in note.
+  badge = unseen needing a person. Users: never-signed-in people show their touches (waitlist, invite, coaching) + sign-in note
+  + Mark sent. Personal notes go through /admin/send?kind=signin|welcome|signup|reply&to=&alert= (app/admin/send): checks admin,
+  logs admin_access_log "coaching sent" {step: NOTE_STEP[kind], email, via: "note"} (so coaching counts it), marks the alert seen,
+  then opens the mailto (lib/alerts.ts noteHref). The alert email's buttons link there too, never straight to mailto.
 - Notifications (lib/notify.ts, shared with coaching-run): `notification_prefs` per user (briefing, coaching, push, paused_until,
   unsubscribed_at, token; RLS own row; token never writable from the app). Manage → Notifications (components/NotificationPrefs,
   `#notifications`). Unsubscribe without sign-in: /unsubscribe?t=&s= (asks for a tap) and one-click POST /api/unsubscribe
