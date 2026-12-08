@@ -46,7 +46,10 @@ import { sourceCounts, sourceLabel } from "@/lib/signupSource";
 import {
   ALERT_KINDS,
   needsAction,
-  signinNoteHref,
+  NOTE_LABEL,
+  NOTE_STEP,
+  noteKindFor,
+  sendNotePath,
   touchesFor,
   type AdminAlert,
 } from "@/lib/alerts";
@@ -1787,7 +1790,12 @@ function UsersTab({
               Joined {when(u.created_at)} · last seen {when(u.lastSeen)}
             </div>
             {!u.last_sign_in_at && !adminIds.has(u.id) && (
-              <NotSignedIn email={u.email} waitlist={waitlist} sent={sent} />
+              <NotSignedIn
+                email={u.email}
+                waitlist={waitlist}
+                sent={sent}
+                onChange={onChange}
+              />
             )}
             <div className="mt-1 flex flex-wrap gap-1">
               {u.properties.length === 0 ? (
@@ -1830,24 +1838,51 @@ function NotSignedIn({
   email,
   waitlist,
   sent,
+  onChange,
 }: {
   email: string;
   waitlist: WaitlistRow[];
   sent: SentRow[];
+  onChange: () => void;
 }) {
   const touches = touchesFor(email, waitlist, sent);
+  const [saving, setSaving] = useState(false);
+  // For a note sent some other way (from the phone's mail app, a text, a call).
+  async function markSent() {
+    setSaving(true);
+    await createClient()
+      .from("admin_access_log")
+      .insert({
+        action: "coaching sent",
+        detail: { step: NOTE_STEP.signin, email, via: "note" },
+      })
+      .then(
+        () => {},
+        () => {},
+      );
+    setSaving(false);
+    onChange();
+  }
   return (
     <div className="mt-1.5 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex-1 font-semibold">
           Asked for a sign-in code · hasn&apos;t entered it
         </span>
-        <a
-          href={signinNoteHref(email)}
+        <Link
+          href={sendNotePath("signin", email)}
           className="btn-secondary min-h-0 px-2.5 py-1 text-xs"
         >
           <Icon name="mail" className="text-[16px]" /> Send a sign-in note
-        </a>
+        </Link>
+        <button
+          type="button"
+          className="text-xs font-semibold text-forest"
+          disabled={saving}
+          onClick={markSent}
+        >
+          {saving ? "Saving…" : "Mark sent"}
+        </button>
       </div>
       <ul className="mt-1.5 space-y-0.5">
         {touches.length === 0 ? (
@@ -2054,25 +2089,25 @@ function ActivityTab({
                   )}
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {a.email &&
-                      (a.kind === "stuck_signin" || a.kind === "account") && (
-                        <a
-                          href={signinNoteHref(a.email)}
-                          className="chip min-h-0 px-2 py-0.5 text-xs"
-                        >
-                          <Icon name="mail" className="text-[16px]" /> Sign-in
-                          note
-                        </a>
-                      )}
-                    {a.email &&
-                      a.kind !== "stuck_signin" &&
-                      a.kind !== "account" && (
-                        <a
-                          href={`mailto:${a.email}`}
-                          className="chip min-h-0 px-2 py-0.5 text-xs"
-                        >
-                          <Icon name="mail" className="text-[16px]" /> Email
-                        </a>
-                      )}
+                      (() => {
+                        const note = noteKindFor(a.kind);
+                        return note ? (
+                          <Link
+                            href={sendNotePath(note, a.email, a.id)}
+                            className="chip min-h-0 px-2 py-0.5 text-xs"
+                          >
+                            <Icon name="mail" className="text-[16px]" />{" "}
+                            {NOTE_LABEL[note]}
+                          </Link>
+                        ) : (
+                          <a
+                            href={`mailto:${a.email}`}
+                            className="chip min-h-0 px-2 py-0.5 text-xs"
+                          >
+                            <Icon name="mail" className="text-[16px]" /> Email
+                          </a>
+                        );
+                      })()}
                     {a.link && (
                       <Link
                         href={a.link}

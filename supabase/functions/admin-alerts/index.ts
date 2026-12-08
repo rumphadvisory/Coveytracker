@@ -38,33 +38,22 @@ const ICON: Record<string, string> = {
 };
 const ORDER = ["question", "signup", "stuck_signin", "first_signin", "place", "story", "account", "trouble"];
 
-const firstName = (email: string | null) => {
-  const local = (email ?? "").split("@")[0].replace(/[0-9._-]+/g, " ").trim().split(" ")[0] ?? "";
-  return local ? local[0].toUpperCase() + local.slice(1) : "there";
+// A ready-to-send note for the person. The link goes through the Command center (/admin/send), which
+// records the note on the person's history (and as a coaching touch), then opens the admin's mail app
+// with it written. Note text lives in lib/alerts.ts noteHref.
+const NOTE: Record<string, { kind: string; label: string }> = {
+  signup: { kind: "signup", label: "Reply to them" },
+  stuck_signin: { kind: "signin", label: "Send a sign-in note" },
+  account: { kind: "signin", label: "Send a sign-in note" },
+  first_signin: { kind: "welcome", label: "Send a welcome" },
+  question: { kind: "reply", label: "Reply" },
 };
-
-// A ready-to-send note for the person, opened in the admin's own mail app.
 function noteFor(a: Alert): { label: string; href: string } | null {
-  if (!a.email) return null;
-  const hi = `Hi ${firstName(a.email)},`;
-  const sign = "\n\nMark\nCoveyTracker";
-  const mail = (subject: string, body: string, label: string) => ({
-    label,
-    href: `mailto:${encodeURIComponent(a.email!)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
-  });
-  switch (a.kind) {
-    case "signup":
-      return mail("Your CoveyTracker beta spot", `${hi}\n\nThanks for signing up for the CoveyTracker beta. I'm sending your invite now: watch for an email from support@coveytracker.com, then sign in at ${SITE}/login with this address and the 8-digit code we email you.\n\nIf you'd like a 10-minute walk-through, reply with a good time.${sign}`, "Reply to them");
-    case "stuck_signin":
-    case "account":
-      return mail("Getting into CoveyTracker", `${hi}\n\nI saw you started signing in to CoveyTracker. The last step is the 8-digit code we email you: open ${SITE}/login, enter this email address, then type the code from the newest email (check spam or Promotions if it's not there). Codes expire after an hour, so ask for a new one if it's been a while.\n\nOn a phone, sign in inside Safari or Chrome rather than from the email app's browser.\n\nHappy to help over the phone if that's easier.${sign}`, "Send a sign-in note");
-    case "first_signin":
-      return mail("Welcome to CoveyTracker", `${hi}\n\nGlad you're in. The first thing that makes the app useful is your place and its outline: Home walks you through it, and you can draw it on the map or walk it with your phone.\n\nAnything confusing, reply here and I'll fix it.${sign}`, "Send a welcome");
-    case "question":
-      return mail("Re: your CoveyTracker question", `${hi}\n\nThanks for writing in.\n\n${sign}`, "Reply");
-    default:
-      return null;
-  }
+  const n = NOTE[a.kind];
+  if (!a.email || !n) return null;
+  const q = new URLSearchParams({ kind: n.kind, to: a.email });
+  if (a.id !== "test") q.set("alert", a.id);
+  return { label: n.label, href: `${SITE}/admin/send?${q.toString()}` };
 }
 
 function render(alerts: Alert[]) {
