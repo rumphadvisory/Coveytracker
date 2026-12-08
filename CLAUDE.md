@@ -15,7 +15,7 @@ app/
   layout.tsx            # Root layout, fonts (Libre Baskerville / DM Sans), Material Symbols
   page.tsx              # Public home page: overview, features, waitlist form, "Beta sign-in"
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
-  admin/page.tsx        # Command center (platform admins only): overview, map, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
+  admin/page.tsx        # Command center (platform admins only): overview, activity, map, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
   beta/page.tsx         # Public beta tester signup (share link): pitch, beta offer, WaitlistForm tagged source "beta[:from]"
   help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
                         #   FaqItem.video plays a short muted how-to clip from public/help/ (e.g. walk-a-strip.mp4 + poster)
@@ -83,6 +83,7 @@ lib/
   parcels.ts            # Farm → parcels → courses: farmParcels (by parcel_id or outline), parcelAt, parcel ids, statuses
   kennels.ts            # careerSummary over dog_career() rows
   admin.ts              # Command center roll-ups: account summaries, users, drop-offs, grouped trouble, overview, invite email
+  alerts.ts             # Pipeline alerts (admin_alerts kinds), touchesFor(email) history, signinNoteHref
   coaching.ts           # Beta coaching cadence (day 0/1/3/7/14/30): testers, step status, next touch, ready messages
   faq.ts                # Help Center Q&A (plain text) + searchFaq
   telemetry.ts          # Trouble-signal throttle + device summary (components/telemetry-client.ts sends them)
@@ -101,7 +102,7 @@ public/sw.js            # Service worker: network-first pages, cache-first stati
 public/manifest.json    # PWA manifest (start_url /home) + icon-*.png
 types/database.ts       # DB types (hand-maintained; keep as `type`, not `interface`)
 supabase/migrations/    # SQL schema, triggers, RPCs, RLS
-supabase/functions/     # Edge functions (Deno; excluded from tsconfig/eslint): send-invite, support-access, coaching-run
+supabase/functions/     # Edge functions (Deno; excluded from tsconfig/eslint): send-invite, support-access, coaching-run, admin-alerts
                         #   coaching-run/index.ts is GENERATED (lib/coaching.ts + run.ts): npm run build:functions
 tests/                  # node:test unit tests for lib/ logic
 ```
@@ -239,6 +240,15 @@ tests/                  # node:test unit tests for lib/ logic
   deployed with Verify JWT off). It sends due sign-in/outline/roster/first-use reminders via Resend (max 30/run, one per person
   per 20 h, never to admins), logs them as "coaching sent" {auto: true} under enabled_by, and emails the admin a summary with
   the check-ins and quiet notes to send personally. Command center → Coaching → Automatic emails: switch, Preview today, Send now.
+- Pipeline alerts (Command center → Activity; migration 20261223): `public.admin_alerts` (admins read/update) filled by
+  security-definer triggers that never block the write: waitlist insert (signup), support_tickets (question), field_stories
+  (story), properties (place), auth.users insert (account: a sign-in code was asked for) and first last_sign_in_at (first_signin),
+  client_events error/stuck_upload/auth_failed (trouble, one per person+kind per ET day via unique (kind, ref)). pg_cron
+  "admin-alerts" every 5 min → admin-alerts edge function (cron secret or admin JWT; Verify JWT off): adds stuck_signin for
+  accounts 30+ min old that never signed in (last 3 days), emails unsent alerts in one message to coaching_settings.alerts_to
+  || digest_to || enabled_by's email (alerts_on switch), with action buttons (prewritten mailto notes, Command center links),
+  stamps emailed_at. Activity tab: feed ("Needs a person" = signup/question/stuck_signin/story), Seen, settings, Send a test;
+  badge = unseen needing a person. Users: never-signed-in people show their touches (waitlist, invite, coaching) + sign-in note.
 - Notifications (lib/notify.ts, shared with coaching-run): `notification_prefs` per user (briefing, coaching, push, paused_until,
   unsubscribed_at, token; RLS own row; token never writable from the app). Manage → Notifications (components/NotificationPrefs,
   `#notifications`). Unsubscribe without sign-in: /unsubscribe?t=&s= (asks for a tap) and one-click POST /api/unsubscribe
