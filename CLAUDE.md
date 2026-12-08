@@ -95,6 +95,7 @@ lib/
   layers.ts             # Map layers (LAYERS, DEFAULT_LAYERS, parseLayers) + time ranges (rangeFor, seasonRange, inRange)
   walk.ts               # Walk-the-boundary GPS: acceptFix, bestRecentFix, simplifyPath, closeLoop, accuracyLabel
   habitat.ts            # Habitat kinds, acres, season totals, burn rotation by course, burned share, plan
+  preserve.ts           # Preserve ledger: species, license year by state, report due, ledger/on hand/recovery, lots, receipt, CSV exports
   dove.ts               # Dove: DOVE_BAG 15, doveTotals, fieldStats, live counter (tap/undo/liveHours), prepTimeline
   species.ts            # Other game sightings: SPECIES (woodcock, dove, turkey, ducks, predators…), sightingTitle, sightingTally
   insights.ts           # Season → management decisions (best course, harvest pressure, trend, reproduction, dogs, hunt quality)
@@ -193,6 +194,15 @@ tests/                  # node:test unit tests for lib/ logic
   name or GPS), guns, party birds/shells, my_birds/my_shells from the live counter, hours, weather. Inserted through the
   outbox ("dove_shoots" OutboxTable); useDoveShoots (cached + pending). RLS like habitat_work; merge/split wrappers move
   it with the land. Hunt → Dove (all place kinds). Dove shoots count toward the weekly record and beta offer on Home/Map.
+- Shooting preserves (migration 20261224; lib/preserve.ts): `properties.kind` 'preserve' is offered at setup and keeps the full
+  land toolkit plus Hunt → Birds (`preserveOnly` nav item). `properties.preserve` jsonb = license (state, license_no, type,
+  acres, expires_on, notes; managers edit on Birds → License). `bird_lots` (received: species, count, bought|raised, supplier
+  name/address/phone/license, NPIP, invoice, cost, losses), `bird_releases` (date, species, count, lot_id, course, band range,
+  GPS spot for today's releases) and `preserve_hunters` (hunter register: name, address, phone, license kind/no., `taken`
+  jsonb by species, guide) all go through the outbox. Lots/releases read like habitat work; the register (customers' personal
+  data) is readable by managers and the row's creator only. License year: Jul–Jun, GA Apr–Mar, TX Sep–Aug. Report dates on
+  file: NC, SC, AR, OK; bands required NC/LA/TX. State report forms wait for the agencies' templates; CSV exports cover the
+  purchase log, release log and hunter register. merge_properties moves the ledger; split leaves it with the original place.
 - Scouting uses `gps_marks`: coveys are `type 'covey'` with `category` seen/heard/flushed and optional
   `birds`; habitat notes are `type 'scout'` with a `category` from `NOTE_CATEGORIES` (lib/scouting.ts).
   Both go through the outbox, hunt_id/dog_id null; course_id set only if the fix is inside a course outline.

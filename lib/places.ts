@@ -31,12 +31,12 @@ export const PLACE_KINDS: Record<
     label: "A shooting preserve",
     short: "Preserve",
     icon: "storefront",
-    hint: "Licensed preserve with released birds.",
+    hint: "Licensed preserve: bird purchases, releases and the hunter register.",
   },
 };
 
-/** Kinds offered when setting up a place today (preserve reporting comes later). */
-export const SETUP_KINDS: PlaceKind[] = ["property", "public_land", "lease"];
+/** Kinds offered when setting up a place. */
+export const SETUP_KINDS: PlaceKind[] = ["property", "preserve", "public_land", "lease"];
 
 export const placeKind = (
   p: { kind?: string | null } | null | undefined,

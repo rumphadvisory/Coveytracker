@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 // Every app page, so any screen opens with no signal (scripts are cached alongside).
-const WARM = ["/home", "/field", "/dove", "/scout", "/log", "/map", "/hunts", "/counts", "/dogs", "/kennels", "/courses", "/weather", "/harvest", "/season", "/report", "/boundaries", "/manage", "/hunt"];
+const WARM = ["/home", "/field", "/dove", "/birds", "/scout", "/log", "/map", "/hunts", "/counts", "/dogs", "/kennels", "/courses", "/weather", "/harvest", "/season", "/report", "/boundaries", "/manage", "/hunt"];
 
 /** Registers the service worker (production only) and pre-caches the field pages. */
 export default function ServiceWorker() {

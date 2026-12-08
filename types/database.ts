@@ -44,6 +44,8 @@ export type PropertyRow = {
   kennel_id?: string | null;
   /** What this place is to its people: owned/managed land, or a hunter place (lib/places.ts). */
   kind?: "property" | "public_land" | "lease" | "preserve";
+  /** Shooting preserve license details (lib/preserve.ts PreserveInfo); null until filled in. */
+  preserve?: import("@/lib/preserve").PreserveInfo | null;
   owner_id: string;
   created_at: string;
 }
@@ -319,6 +321,62 @@ export type DoveShootRow = {
   created_at: string;
 };
 
+export type BirdLotRow = {
+  id: string;
+  property_id: string;
+  received_on: string;
+  species: string;
+  count: number;
+  source: "bought" | "raised";
+  supplier: string | null;
+  supplier_address: string | null;
+  supplier_phone: string | null;
+  supplier_license: string | null;
+  npip_no: string | null;
+  invoice_no: string | null;
+  cost: number | null;
+  losses: number;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type BirdReleaseRow = {
+  id: string;
+  property_id: string;
+  lot_id: string | null;
+  released_on: string;
+  released_at: string | null;
+  species: string;
+  count: number;
+  course_id: string | null;
+  band_from: string | null;
+  band_to: string | null;
+  lat: number | null;
+  lng: number | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type PreserveHunterRow = {
+  id: string;
+  property_id: string;
+  hunt_id: string | null;
+  date: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  license_no: string | null;
+  license_kind: "state" | "preserve" | "operator" | "exempt";
+  /** Birds taken by species: { quail: 6, pheasant: 2 }. */
+  taken: Record<string, number>;
+  guide: string | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
 export type WaitlistRole = "owner" | "manager" | "dog_man" | "hunter" | "other";
 
 export type SupportTopic = "question" | "problem" | "idea" | "account" | "research" | "other";
@@ -421,6 +479,9 @@ export type Database = {
       support_sessions: Table<SupportSessionRow, "property_id" | "admin_id" | "expires_at">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
       admin_alerts: Table<AdminAlertRow, "kind" | "title">;
+      bird_lots: Table<BirdLotRow, "property_id" | "count">;
+      bird_releases: Table<BirdReleaseRow, "property_id" | "count">;
+      preserve_hunters: Table<PreserveHunterRow, "property_id" | "name">;
     };
     Views: { [_ in never]: never };
     Functions: {

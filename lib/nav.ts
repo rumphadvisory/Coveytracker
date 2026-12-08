@@ -3,7 +3,7 @@
 // Every page keeps its own URL (offline caching and saved links depend on it); sections only group them.
 import { LAND_ONLY_PAGES } from "./places.ts";
 
-export type NavLink = { href: string; label: string; icon: string; adminOnly?: boolean };
+export type NavLink = { href: string; label: string; icon: string; adminOnly?: boolean; preserveOnly?: boolean };
 export type NavSection = { key: string; label: string; icon: string; href: string; items: NavLink[] };
 
 export const SECTIONS: NavSection[] = [
@@ -17,6 +17,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/field", label: "Start hunt", icon: "my_location" },
       { href: "/log", label: "Log hunt", icon: "edit_note" },
       { href: "/hunts", label: "Hunts", icon: "list_alt" },
+      { href: "/birds", label: "Birds", icon: "egg", preserveOnly: true },
       { href: "/dove", label: "Dove", icon: "flutter_dash" },
       { href: "/courses", label: "Courses", icon: "landscape" },
       { href: "/dogs", label: "Dogs", icon: "pets" },
@@ -84,10 +85,10 @@ export function sectionFor(path: string): NavSection {
   return SECTIONS.find((s) => s.href === href || s.items.some((i) => i.href === href)) ?? SECTIONS[0];
 }
 
-/** A section's tabs for this person and place: admin-only tabs for admins, land pages for land. */
-export function sectionItems(section: NavSection, isAdmin: boolean, hunter = false): NavLink[] {
+/** A section's tabs for this person and place: admin-only tabs for admins, land pages for land, Birds for preserves. */
+export function sectionItems(section: NavSection, isAdmin: boolean, hunter = false, preserve = false): NavLink[] {
   return section.items
-    .filter((i) => (!i.adminOnly || isAdmin) && !(hunter && LAND_ONLY_PAGES.includes(i.href)))
+    .filter((i) => (!i.adminOnly || isAdmin) && (!i.preserveOnly || preserve) && !(hunter && LAND_ONLY_PAGES.includes(i.href)))
     .map((i) => (hunter ? { ...i, label: HUNTER_LABELS[i.href] ?? i.label } : i));
 }
 
