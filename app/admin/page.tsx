@@ -43,6 +43,13 @@ import {
 } from "@/lib/support";
 import { currentSeason } from "@/lib/seasons";
 import { sourceCounts, sourceLabel } from "@/lib/signupSource";
+import {
+  ALERT_KINDS,
+  needsAction,
+  signinNoteHref,
+  touchesFor,
+  type AdminAlert,
+} from "@/lib/alerts";
 import type {
   ClientEventRow,
   PlatformAdminRow,
@@ -52,6 +59,7 @@ import type {
 
 type Tab =
   | "overview"
+  | "activity"
   | "coaching"
   | "accounts"
   | "users"
@@ -63,6 +71,7 @@ type Tab =
   | "stories";
 const TABS: [Tab, string, string][] = [
   ["overview", "dashboard", "Overview"],
+  ["activity", "notifications", "Activity"],
   ["map", "map", "Map"],
   ["coaching", "school", "Coaching"],
   ["accounts", "home_work", "Accounts"],
@@ -122,6 +131,8 @@ interface Data {
   waitlist: WaitlistRow[];
   admins: PlatformAdminRow[];
   coachingSent: SentRow[];
+  /** Pipeline alerts (empty until the admin_alerts migration is run). */
+  alerts: AdminAlert[];
 }
 
 const n = (count: number, word: string) =>
@@ -192,6 +203,7 @@ function AdminApp() {
         admins,
         coachingSent,
         habitat,
+        alerts,
       ] = await Promise.all([
         q<AdminProperty[]>(sb.from("properties").select("*").limit(5000)),
         q<AdminMember[]>(
@@ -276,6 +288,13 @@ function AdminApp() {
             .eq("status", "done")
             .limit(20000),
         ).then((r) => (r.error ? [] : ((r.data ?? []) as Data["habitat"]))),
+        Promise.resolve(
+          sb
+            .from("admin_alerts")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(300),
+        ).then((r) => (r.error ? [] : ((r.data ?? []) as AdminAlert[]))),
       ]);
       setData({
         properties,
@@ -293,6 +312,7 @@ function AdminApp() {
         admins,
         coachingSent,
         habitat,
+        alerts,
       });
       setLoadedAt(new Date());
     } catch (e) {
@@ -455,17 +475,19 @@ function AdminApp() {
       >
         {TABS.map(([t, icon, label]) => {
           const badge =
-            derived && t === "coaching"
-              ? derived.coaching.filter((c) => c.next || c.quiet).length
-              : t === "stories"
-                ? newStories
-                : derived && t === "questions"
-                  ? derived.over.openTickets
-                  : derived && t === "waitlist"
-                    ? derived.over.waitlistNotInvited
-                    : derived && t === "trouble"
-                      ? derived.over.errors7d
-                      : 0;
+            data && t === "activity"
+              ? data.alerts.filter((a) => !a.seen_at && needsAction(a)).length
+              : derived && t === "coaching"
+                ? derived.coaching.filter((c) => c.next || c.quiet).length
+                : t === "stories"
+                  ? newStories
+                  : derived && t === "questions"
+                    ? derived.over.openTickets
+                    : derived && t === "waitlist"
+                      ? derived.over.waitlistNotInvited
+                      : derived && t === "trouble"
+                        ? derived.over.errors7d
+                        : 0;
           return (
             <button
               key={t}
@@ -504,6 +526,8 @@ function AdminApp() {
           tickets={data.tickets}
           go={go}
         />
+      ) : tab === "activity" ? (
+        <ActivityTab alerts={data.alerts} onChange={load} />
       ) : tab === "map" ? (
         <TesterMap
           places={data.properties.map((p) => ({
@@ -534,6 +558,8 @@ function AdminApp() {
       ) : tab === "users" ? (
         <UsersTab
           users={derived.users}
+          waitlist={data.waitlist}
+          sent={data.coachingSent}
           admins={data.admins}
           open={(id) => go("accounts", `&account=${id}`)}
           onChange={load}
@@ -1702,11 +1728,15 @@ function SupportPanel({
 
 function UsersTab({
   users,
+  waitlist,
+  sent,
   admins,
   open,
   onChange,
 }: {
   users: ReturnType<typeof userSummaries>;
+  waitlist: WaitlistRow[];
+  sent: SentRow[];
   admins: PlatformAdminRow[];
   open: (id: string) => void;
   onChange: () => void;
@@ -1756,6 +1786,9 @@ function UsersTab({
             <div className="text-xs text-bark">
               Joined {when(u.created_at)} · last seen {when(u.lastSeen)}
             </div>
+            {!u.last_sign_in_at && !adminIds.has(u.id) && (
+              <NotSignedIn email={u.email} waitlist={waitlist} sent={sent} />
+            )}
             <div className="mt-1 flex flex-wrap gap-1">
               {u.properties.length === 0 ? (
                 <span className="text-xs text-amber-700">No property yet</span>
@@ -1788,6 +1821,280 @@ function UsersTab({
             )}
           </li>
         ))}
+      </ul>
+    </div>
+  );
+}
+
+function NotSignedIn({
+  email,
+  waitlist,
+  sent,
+}: {
+  email: string;
+  waitlist: WaitlistRow[];
+  sent: SentRow[];
+}) {
+  const touches = touchesFor(email, waitlist, sent);
+  return (
+    <div className="mt-1.5 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="flex-1 font-semibold">
+          Asked for a sign-in code · hasn&apos;t entered it
+        </span>
+        <a
+          href={signinNoteHref(email)}
+          className="btn-secondary min-h-0 px-2.5 py-1 text-xs"
+        >
+          <Icon name="mail" className="text-[16px]" /> Send a sign-in note
+        </a>
+      </div>
+      <ul className="mt-1.5 space-y-0.5">
+        {touches.length === 0 ? (
+          <li>No emails from us yet besides the sign-in code.</li>
+        ) : (
+          touches.map((t, i) => (
+            <li key={i}>
+              {when(t.at)} · {t.what}
+            </li>
+          ))
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function ActivityTab({
+  alerts,
+  onChange,
+}: {
+  alerts: AdminAlert[];
+  onChange: () => void;
+}) {
+  const sb = useMemo(() => createClient(), []);
+  const [filter, setFilter] = useState<"action" | "all">("action");
+  const [settings, setSettings] = useState<{
+    alerts_on: boolean;
+    alerts_to: string | null;
+    digest_to: string | null;
+  } | null>(null);
+  const [to, setTo] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const missing = alerts.length === 0 && settings === null;
+
+  useEffect(() => {
+    sb.from("coaching_settings")
+      .select("*")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!data || !("alerts_on" in data)) return;
+        const d = data as {
+          alerts_on: boolean;
+          alerts_to: string | null;
+          digest_to: string | null;
+        };
+        setSettings(d);
+        setTo(d.alerts_to ?? "");
+      });
+  }, [sb]);
+
+  async function save(patch: {
+    alerts_on?: boolean;
+    alerts_to?: string | null;
+  }) {
+    setMsg(null);
+    const { error } = await sb
+      .from("coaching_settings")
+      .update(patch)
+      .eq("id", 1);
+    if (error) return setMsg(errorMessage(error));
+    setSettings((s) => (s ? { ...s, ...patch } : s));
+    setMsg("Saved.");
+  }
+
+  async function test() {
+    setBusy(true);
+    setMsg(null);
+    const { data, error } = await sb.functions.invoke("admin-alerts", {
+      body: { test: true },
+    });
+    setBusy(false);
+    let r = data as { ok?: boolean; to?: string; error?: string } | null;
+    if (error) {
+      try {
+        const ctx = (error as { context?: Response }).context;
+        if (ctx && typeof ctx.json === "function") r = await ctx.json();
+      } catch {}
+      if (!r?.error)
+        return setMsg(
+          "The admin-alerts function isn't deployed yet. See the setup steps, then try again.",
+        );
+    }
+    setMsg(r?.error ?? `Test sent to ${r?.to}.`);
+  }
+
+  async function markSeen(ids: string[]) {
+    if (!ids.length) return;
+    await sb
+      .from("admin_alerts")
+      .update({ seen_at: new Date().toISOString() })
+      .in("id", ids);
+    onChange();
+  }
+
+  const shown = alerts.filter((a) => filter === "all" || needsAction(a));
+  const unseen = shown.filter((a) => !a.seen_at);
+  return (
+    <div className="space-y-4">
+      <section className="card space-y-2 text-sm">
+        <h3 className="h-section flex items-center gap-2">
+          <Icon name="mark_email_unread" className="text-forest" /> Email alerts
+        </h3>
+        {settings === null ? (
+          <p className="text-bark">
+            Run the admin-alerts database update to get an email within about 5
+            minutes of every signup, question, story, new place, first sign-in
+            and stuck sign-in.
+          </p>
+        ) : (
+          <>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={settings.alerts_on}
+                onChange={(e) => save({ alerts_on: e.target.checked })}
+              />
+              Email me new activity (checked every 5 minutes, one email per
+              batch)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input
+                className="input min-w-0 flex-1"
+                type="email"
+                placeholder={settings.digest_to ?? "Your email"}
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+                aria-label="Send alerts to"
+              />
+              <button
+                className="btn-secondary min-h-0 px-3 py-2 text-sm"
+                onClick={() => save({ alerts_to: to.trim() || null })}
+              >
+                Save
+              </button>
+              <button
+                className="btn-secondary min-h-0 px-3 py-2 text-sm"
+                disabled={busy}
+                onClick={test}
+              >
+                <Icon name="send" className="text-[18px]" />{" "}
+                {busy ? "Sending…" : "Send a test"}
+              </button>
+            </div>
+            <p className="text-xs text-bark">
+              Blank sends to the coaching summary address, or the admin who
+              turned coaching on.
+            </p>
+          </>
+        )}
+        {msg && <p className="text-xs text-forest">{msg}</p>}
+      </section>
+
+      <div className="flex flex-wrap items-center gap-1">
+        {(["action", "all"] as const).map((f) => (
+          <button
+            key={f}
+            className={`chip min-h-0 px-2.5 py-1 text-xs ${filter === f ? "chip-on" : ""}`}
+            onClick={() => setFilter(f)}
+          >
+            {f === "action" ? "Needs a person" : "Everything"}
+          </button>
+        ))}
+        {unseen.length > 0 && (
+          <button
+            className="ml-auto text-xs font-semibold text-forest"
+            onClick={() => markSeen(unseen.map((a) => a.id))}
+          >
+            Mark {unseen.length} seen
+          </button>
+        )}
+      </div>
+      {shown.length === 0 && (
+        <p className="text-sm text-bark">
+          {missing ? "No activity yet." : "Nothing here right now."}
+        </p>
+      )}
+      <ul className="card divide-y divide-line p-0">
+        {shown.map((a) => {
+          const k = ALERT_KINDS[a.kind] ?? ALERT_KINDS.account;
+          return (
+            <li
+              key={a.id}
+              className={`px-3 py-2.5 text-sm ${a.seen_at ? "opacity-70" : ""}`}
+            >
+              <div className="flex items-start gap-2">
+                <Icon name={k.icon} className={`text-[20px] ${k.tone}`} />
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">
+                    {!a.seen_at && (
+                      <span className="mr-1 inline-block h-2 w-2 rounded-full bg-covey" />
+                    )}
+                    {a.title}
+                  </div>
+                  <div className="text-xs text-bark">
+                    {k.label} · {when(a.created_at)}
+                    {a.emailed_at ? " · emailed" : ""}
+                  </div>
+                  {a.body && (
+                    <p className="mt-1 whitespace-pre-line text-xs text-ink">
+                      {a.body}
+                    </p>
+                  )}
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {a.email &&
+                      (a.kind === "stuck_signin" || a.kind === "account") && (
+                        <a
+                          href={signinNoteHref(a.email)}
+                          className="chip min-h-0 px-2 py-0.5 text-xs"
+                        >
+                          <Icon name="mail" className="text-[16px]" /> Sign-in
+                          note
+                        </a>
+                      )}
+                    {a.email &&
+                      a.kind !== "stuck_signin" &&
+                      a.kind !== "account" && (
+                        <a
+                          href={`mailto:${a.email}`}
+                          className="chip min-h-0 px-2 py-0.5 text-xs"
+                        >
+                          <Icon name="mail" className="text-[16px]" /> Email
+                        </a>
+                      )}
+                    {a.link && (
+                      <Link
+                        href={a.link}
+                        className="chip min-h-0 px-2 py-0.5 text-xs"
+                      >
+                        <Icon name="open_in_new" className="text-[16px]" /> Open
+                      </Link>
+                    )}
+                    {!a.seen_at && (
+                      <button
+                        className="chip min-h-0 px-2 py-0.5 text-xs"
+                        onClick={() => markSeen([a.id])}
+                      >
+                        <Icon name="done" className="text-[16px]" /> Seen
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

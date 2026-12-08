@@ -220,6 +220,23 @@ export type CoachingSettingsRow = {
   updated_at: string;
   /** Business postal address for email footers (CAN-SPAM). */
   mailing_address?: string | null;
+  /** Pipeline alert emails (Command center → Activity); admin_alerts migration. */
+  alerts_on?: boolean;
+  alerts_to?: string | null;
+};
+
+/** Command center pipeline alerts, written by triggers (lib/alerts.ts). */
+export type AdminAlertRow = {
+  id: string;
+  kind: "signup" | "question" | "story" | "place" | "account" | "first_signin" | "stuck_signin" | "trouble";
+  title: string;
+  body: string | null;
+  email: string | null;
+  link: string | null;
+  ref: string | null;
+  created_at: string;
+  emailed_at: string | null;
+  seen_at: string | null;
 };
 
 /** Share with CoveyTracker: a member's photo and story for CoveyTracker's social posts (lib/stories.ts). */
@@ -403,6 +420,7 @@ export type Database = {
       field_stories: Table<FieldStoryRow, "caption" | "consent", "id" | "created_at">;
       support_sessions: Table<SupportSessionRow, "property_id" | "admin_id" | "expires_at">;
       dog_tracks: Table<DogTrackRow, "property_id" | "hunt_id" | "points">;
+      admin_alerts: Table<AdminAlertRow, "kind" | "title">;
     };
     Views: { [_ in never]: never };
     Functions: {
