@@ -119,7 +119,10 @@ tests/                  # node:test unit tests for lib/ logic
 - Magic link auth (no passwords); 8-digit code entry also supported.
 - DB auto-calcs (generated columns / triggers — never write these from the client):
   - total_coveys_seen = pointed + flushed_wild
-  - total_birds_adult = cocks + hens
+  - total_birds_adult = cocks + hens (total_birds_cocks/hens are ADULT cocks/hens)
+  - Birds by age and sex (lib/birds.ts, migration 20261225): juveniles = total_birds_juvenile, of which juvenile_cocks /
+    juvenile_hens were sexed (rest unsexed); total birds = adults + juveniles. Log hunt → Birds is an Adults/Juveniles ×
+    Cocks/Hens grid (like plantation hunt cards); juvenile_* are sent only when non-zero.
   - estimated_birds = coveys_heard × avg_covey_size
   - hunts.total_contacts = sum(dog_runs.contacts)
 - Harvest adjustment: multiply bag by 1.3× for unrecovered birds (`lib/harvest.ts`).
@@ -165,6 +168,9 @@ tests/                  # node:test unit tests for lib/ logic
   `points` = `[lng, lat, unixSeconds][]` thinned to ≥4 s apart (max 3000). Distance skips jumps faster
   than 18 m/s; "moving" = ≥0.6 m/s. The hunt page is `/hunt?id=` (static, so it's cached for offline).
   A track with dog_id null is the hunter's own route (Garmin Alpha, Apple Watch / onX / Gaia / Strava GPX).
+- Field Mode records the hunter's route while the screen is open (lib/fieldSession.ts addRoutePoint: ≤30 m accuracy, ≥4 s
+  and ≥5 m apart, max 3000; session.route). Log hunt saves it through the outbox as a dog_tracks row (dog_id null,
+  "Hunter (Field Mode)") after the hunt insert. The route pauses when the phone locks (web apps lose GPS then).
 - Mark along the track (hunt page): after a hunt with no phone out, slide along a track (or tap the map: snaps with
   `nearestPointIndex`) and mark coveys (category pointed|flushed|shot) or dog contacts at that point and time; through
   the outbox, notes "Marked after the hunt from the GPS track". `detectStops` (≥45 s within 15 m) on dog tracks lists

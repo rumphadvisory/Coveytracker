@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 import { useProperty } from "@/components/PropertyProvider";
 import { Empty, ErrorNote } from "@/components/ui";
 import { errorMessage } from "@/lib/data";
-import { clearSession, loadSession, saveSession, type FieldSession, type SessionMark } from "@/lib/fieldSession";
+import { addRoutePoint, clearSession, loadSession, routeMiles, saveSession, type FieldSession, type SessionMark } from "@/lib/fieldSession";
 import { containsPoint } from "@/lib/geo";
 import { formatCoord, getPosition, watchPosition, type Fix } from "@/lib/gps";
 import { enqueue, insertOp, removeQueuedRow } from "@/lib/outbox";
@@ -42,6 +42,8 @@ export default function FieldPage() {
   const [flash, setFlash] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const fixRef = useRef<Fix | null>(null);
+  const sessionRef = useRef<FieldSession | null>(null);
+  sessionRef.current = session;
   const { ops, flush } = useOutbox();
 
   // The course whose outline you're standing in (needs course boundaries; see Boundaries).
@@ -64,6 +66,17 @@ export default function FieldPage() {
           fixRef.current = f;
           setFix(f);
           setGpsError(null);
+          // Record the route while a hunt is on.
+          const s = sessionRef.current;
+          if (s && !s.endedAt) {
+            const route = addRoutePoint(s.route, f);
+            if (route.length && route !== s.route) {
+              const next = { ...s, route };
+              sessionRef.current = next;
+              setSession(next);
+              saveSession(next);
+            }
+          }
         },
         (msg) => setGpsError(msg),
       ),
@@ -158,7 +171,8 @@ export default function FieldPage() {
         ...(sighting ? { species: sighting.species, category: sighting.how, birds: sighting.count } : {}),
         }),
       );
-      update({ ...session, marks: [...session.marks, m] });
+      const cur = sessionRef.current ?? session;
+      update({ ...cur, marks: [...cur.marks, m] });
       flush();
       navigator.vibrate?.(60);
       setFlash(
@@ -184,12 +198,13 @@ export default function FieldPage() {
       const { error } = await sb.from("gps_marks").delete().eq("id", id);
       if (error) return setError(errorMessage(error));
     }
-    update({ ...session, marks: session.marks.filter((m) => m.id !== id) });
+    const cur = sessionRef.current ?? session;
+    update({ ...cur, marks: cur.marks.filter((m) => m.id !== id) });
   }
 
   function endHunt() {
     if (!session) return;
-    update({ ...session, endedAt: new Date().toISOString() });
+    update({ ...(sessionRef.current ?? session), endedAt: new Date().toISOString() });
     router.push("/log?from=field");
   }
 
@@ -285,7 +300,7 @@ export default function FieldPage() {
         <div className="min-w-0 flex-1">
           <div className="truncate font-display text-lg">{courseName(session.courseId)}</div>
           <div className="text-xs text-bark">
-            {elapsed(session.startedAt, now)} elapsed
+            {elapsed(session.startedAt, now)} elapsed · <Icon name="route" className="align-middle text-[14px]" /> {routeMiles(session.route).toFixed(1)} mi
             {session.weather && ` · ${session.weather.temperature} ${session.weather.weather} · ${session.weather.wind}`}
           </div>
         </div>
@@ -293,6 +308,9 @@ export default function FieldPage() {
       </div>
 
       <ErrorNote error={error} />
+      <p className="mb-3 text-xs text-bark">
+        Your route records while this screen is open. If the phone locks, the route pauses until you open it again.
+      </p>
 
       <div className="grid grid-cols-2 gap-3">
         <button

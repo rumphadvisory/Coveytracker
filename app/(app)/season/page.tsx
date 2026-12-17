@@ -55,9 +55,9 @@ export default function SeasonPage() {
                   <StatBox label="Birds on rise" value={t.birdsOnRise} />
                   <StatBox label="Singles" value={t.singles} />
                   <StatBox label="Total birds" value={t.totalBirds} />
-                  <StatBox label="Cocks" value={t.cocks} />
-                  <StatBox label="Hens" value={t.hens} />
-                  <StatBox label="Juvenile" value={t.juvenile} />
+                  <StatBox label="Adult cocks" value={t.cocks} />
+                  <StatBox label="Adult hens" value={t.hens} />
+                  <StatBox label="Juveniles" value={t.juvenile} sub={t.juvCocks + t.juvHens ? `${t.juvCocks}♂ ${t.juvHens}♀` : undefined} />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <RatePill label="Coveys/hr" value={fmtRate(r.coveysPerHour)} />

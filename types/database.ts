@@ -126,6 +126,9 @@ export type HuntRow = {
   total_birds_hens: number;
   total_birds_adult: number;
   total_birds_juvenile: number;
+  /** How many of the juveniles were cocks / hens (the rest weren't sexed). Absent before migration 20261225. */
+  juvenile_cocks?: number | null;
+  juvenile_hens?: number | null;
   total_contacts: number;
   created_by: string | null;
   created_at: string;

@@ -481,7 +481,7 @@ function HuntDetail({ id }: { id: string }) {
           <StatBox label="Shot" value={t.shot} />
           <StatBox label="Flushed wild" value={t.wild} />
           <StatBox label="Contacts" value={t.contacts} accent="#257de0" />
-          <StatBox label="Birds" value={t.totalBirds} sub={`${t.cocks}♂ ${t.hens}♀ ${t.juvenile} juv`} />
+          <StatBox label="Birds" value={t.totalBirds} sub={`Adults ${t.adult} (${t.cocks}♂ ${t.hens}♀) · Juveniles ${t.juvenile}${t.juvCocks + t.juvHens ? ` (${t.juvCocks}♂ ${t.juvHens}♀)` : ""}`} />
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           <RatePill label="Coveys/hr" value={fmtRate(r.coveysPerHour)} />

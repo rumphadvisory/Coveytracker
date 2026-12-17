@@ -25,6 +25,7 @@ const LABELS: Record<Op["table"], [string, string]> = {
   bird_lots: ["bird lot", "bird lots"],
   bird_releases: ["release", "releases"],
   preserve_hunters: ["hunter entry", "hunter entries"],
+  dog_tracks: ["route", "routes"],
 };
 
 /** "3 marks, 1 hunt" — counts new rows only (updates ride along with them). */
