@@ -206,6 +206,16 @@ tests/                  # node:test unit tests for lib/ logic
   name or GPS), guns, party birds/shells, my_birds/my_shells from the live counter, hours, weather. Inserted through the
   outbox ("dove_shoots" OutboxTable); useDoveShoots (cached + pending). RLS like habitat_work; merge/split wrappers move
   it with the land. Hunt → Dove (all place kinds). Dove shoots count toward the weekly record and beta offer on Home/Map.
+- Dove fields, self-serve (migration 20261226; lib/huntAreas.ts, components/DoveSetup + DoveFields on /dove): `public.hunt_areas`
+  (kind dove_field now; pond / deer_area reserved for waterfowl and deer): name, acres, boundary, lat/lng, crops text[], planted_on,
+  electric_fence, burn, stand_count or `stands` [{n, lat, lng}] pins, hazards (no-shoot lines, not drawn yet), sort, archived.
+  Members read; owners/managers write online. Setup walkthrough (/dove?setup=1|fields|stands|crops): 1 Fields (paste a table from
+  Excel/Sheets: parseFieldTable reads Field/Acres/Crop|Planted/Hunters|Stands/Fence/Burn headers; add one; KML/KMZ/GPX outlines,
+  same name fills the outline), 2 Stands (count, or tap-to-drop numbered pins; optional tap-corners outline), 3 Crops & prep
+  (readyWindow: sunflower 90–110 d, millet 60–90, corn 100–120, sorghum 90–110; prepPlan → habitat_work rows through the outbox
+  with area_id, notes "Dove prep: <step>", past dates saved done). Board cards: crop + ready, stands, next prep (Done), last scout +
+  trend. Scout = gps_marks sighting species dove, category seen, birds, notes "<activity> · …", area_id. gps_marks / habitat_work /
+  dove_shoots gained area_id (shoots match a field by name or spot). Merge moves hunt_areas; split leaves them.
 - Shooting preserves (migration 20261224; lib/preserve.ts): `properties.kind` 'preserve' is offered at setup and keeps the full
   land toolkit plus Hunt → Birds (`preserveOnly` nav item). `properties.preserve` jsonb = license (state, license_no, type,
   acres, expires_on, notes; managers edit on Birds → License). `bird_lots` (received: species, count, bought|raised, supplier
