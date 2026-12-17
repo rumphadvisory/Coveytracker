@@ -7,7 +7,7 @@ import StatBox from "@/components/StatBox";
 import { CourseSelect, ErrorNote, Loading, NumberField, OfflineNote, PageHeader, SeasonSelect } from "@/components/ui";
 import { useCounts } from "@/components/useCounts";
 import { errorMessage, type Pending } from "@/lib/data";
-import { enqueue, insertOp, removeQueuedRow, SYNCED_EVENT } from "@/lib/outbox";
+import { enqueue, insertOp, isNetworkError, removeQueuedRow, SYNCED_EVENT } from "@/lib/outbox";
 import { formatCoord, getPosition } from "@/lib/gps";
 import { DEFAULT_COVEY_SIZE } from "@/lib/harvest";
 import { currentSeason, formatDate, seasonForDate, todayISO } from "@/lib/seasons";
@@ -27,13 +27,15 @@ const blank = () => ({
 });
 
 export default function CountsPage() {
-  const { sb, property, courses, courseName, canManage } = useProperty();
+  const { sb, property, courses, courseName, canManage, user } = useProperty();
   const [season, setSeason] = useState(currentSeason());
   const { counts, error: loadError, offline } = useCounts(season);
   const [form, setForm] = useState(blank);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Editing a saved count (straight to the server, so it needs signal). */
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   async function stamp() {
     setGpsBusy(true);
@@ -53,8 +55,50 @@ export default function CountsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function startEdit(c: CoveyCountRow) {
+    setEditingId(c.id);
+    setError(null);
+    setForm({
+      date: c.date,
+      course_id: c.course_id ?? "",
+      coveys_heard: c.coveys_heard,
+      avg_covey_size: c.avg_covey_size,
+      acres_surveyed: c.acres_surveyed ?? 0,
+      notes: c.notes ?? "",
+      lat: c.lat,
+      lng: c.lng,
+      accuracy: null,
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setForm(blank());
+    stamp();
+  }
+
+  async function saveEdit(id: string) {
+    setSaving(true);
+    setError(null);
+    const { lat, lng, date, course_id, coveys_heard, avg_covey_size, acres_surveyed, notes } = form;
+    const { data, error } = await sb
+      .from("covey_counts")
+      .update({ lat, lng, date, coveys_heard, avg_covey_size, notes: notes || null, course_id: course_id || null, acres_surveyed: acres_surveyed || null, season: seasonForDate(date) })
+      .eq("id", id)
+      .select("id");
+    setSaving(false);
+    if (error) return setError(isNetworkError(error) ? "No signal right now. Save the change when you're back in range." : error.message);
+    if (!data?.length) return setError("Only a manager or the person who entered this count can change it.");
+    setEditingId(null);
+    setForm(blank());
+    window.dispatchEvent(new CustomEvent(SYNCED_EVENT)); // refetch
+    stamp();
+  }
+
   function save(e: React.FormEvent) {
     e.preventDefault();
+    if (editingId) return void saveEdit(editingId);
     setSaving(true);
     setError(null);
     const { lat, lng, date, course_id, coveys_heard, avg_covey_size, acres_surveyed, notes } = form;
@@ -104,8 +148,15 @@ export default function CountsPage() {
       <OfflineNote show={offline} />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <form onSubmit={save} className="card space-y-3">
-          <h2 className="h-section">New listening point</h2>
+        <form onSubmit={save} className={`card space-y-3 ${editingId ? "border-2 border-forest" : ""}`}>
+          <div className="flex items-center gap-2">
+            <h2 className="h-section flex-1">{editingId ? "Edit listening point" : "New listening point"}</h2>
+            {editingId && (
+              <button type="button" className="btn-ghost min-h-0 px-2 py-1 text-sm" onClick={cancelEdit}>
+                Cancel
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label" htmlFor="cdate">
@@ -145,7 +196,7 @@ export default function CountsPage() {
             <div className="font-display text-3xl tabular-nums text-forest-dark">{form.coveys_heard * form.avg_covey_size}</div>
           </div>
           <button className="btn-primary w-full" disabled={saving || !form.course_id}>
-            <Icon name="save" /> {saving ? "Saving…" : "Save count"}
+            <Icon name="save" /> {saving ? "Saving…" : editingId ? "Save changes" : "Save count"}
           </button>
         </form>
 
@@ -202,6 +253,11 @@ export default function CountsPage() {
                         </span>
                       )}
                     </div>
+                    {!c._pending && (canManage || c.created_by === user.id) && (
+                      <button className="p-1 text-bark" onClick={() => startEdit(c)} aria-label="Edit count">
+                        <Icon name="edit" className="text-[20px]" />
+                      </button>
+                    )}
                     {(canManage || c._pending) && (
                       <button className="p-1 text-bark" onClick={() => remove(c)} aria-label="Delete count">
                         <Icon name="delete" className="text-[20px]" />

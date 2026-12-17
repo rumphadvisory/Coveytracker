@@ -122,7 +122,9 @@ tests/                  # node:test unit tests for lib/ logic
   - total_birds_adult = cocks + hens (total_birds_cocks/hens are ADULT cocks/hens)
   - Birds by age and sex (lib/birds.ts, migration 20261225): juveniles = total_birds_juvenile, of which juvenile_cocks /
     juvenile_hens were sexed (rest unsexed); total birds = adults + juveniles. Log hunt → Birds is an Adults/Juveniles ×
-    Cocks/Hens grid (like plantation hunt cards); juvenile_* are sent only when non-zero.
+    Cocks/Hens grid (like plantation hunt cards); juvenile_* are sent only when non-zero. Edit hunt (/log?edit=<id>, hunt page "Edit"; managers or the
+    hunt's creator; online, straight update + dog_runs diff). Hunts from before Dec 17, 2026 recorded cocks/hens for ALL birds:
+    legacyBirds() proposes the split (all juvenile when cocks + hens ≤ juveniles) and Edit opens on Birds with the old card's totals.
   - estimated_birds = coveys_heard × avg_covey_size
   - hunts.total_contacts = sum(dog_runs.contacts)
 - Harvest adjustment: multiply bag by 1.3× for unrecovered birds (`lib/harvest.ts`).
@@ -171,6 +173,10 @@ tests/                  # node:test unit tests for lib/ logic
 - Field Mode records the hunter's route while the screen is open (lib/fieldSession.ts addRoutePoint: ≤30 m accuracy, ≥4 s
   and ≥5 m apart, max 3000; session.route). Log hunt saves it through the outbox as a dog_tracks row (dog_id null,
   "Hunter (Field Mode)") after the hunt insert. The route pauses when the phone locks (web apps lose GPS then).
+- Make this a course (hunt page, managers; components/RouteToCourse, lib/routeCourse.ts): the hunter's route (dog_id null track)
+  becomes a course outline: a strip 100–400 ft wide along it (acres = length × width) or the inside of a loop (ends within 150 m);
+  replaces a course's outline or creates a new course. Previewed dashed on the hunt map.
+- Covey counts: Edit (pencil) loads a saved count into the form; saves online (manager or creator).
 - Mark along the track (hunt page): after a hunt with no phone out, slide along a track (or tap the map: snaps with
   `nearestPointIndex`) and mark coveys (category pointed|flushed|shot) or dog contacts at that point and time; through
   the outbox, notes "Marked after the hunt from the GPS track". `detectStops` (≥45 s within 15 m) on dog tracks lists
