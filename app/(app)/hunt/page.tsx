@@ -2,6 +2,9 @@
 
 import { sightingTally, sightingTitle, speciesInfo, tallyText } from "@/lib/species";
 import ShareStory from "@/components/ShareStory";
+import RouteToCourse from "@/components/RouteToCourse";
+import { legacyBirds } from "@/lib/birds";
+import type { BoundaryShape } from "@/lib/geo";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -100,6 +103,8 @@ function HuntDetail({ id }: { id: string }) {
   const [markTrackId, setMarkTrackId] = useState<string>("");
   const [markIdx, setMarkIdx] = useState(0);
   const [markDog, setMarkDog] = useState<string>("");
+  // "Make this a course": the outline being chosen, drawn on the map.
+  const [routePreview, setRoutePreview] = useState<BoundaryShape | null>(null);
 
   const tracks = useMemo(() => tracksQ.data ?? [], [tracksQ.data]);
   const tracksMissing = /dog_tracks/.test(tracksQ.error ?? "") && /does not exist|schema cache/i.test(tracksQ.error ?? "");
@@ -119,8 +124,9 @@ function HuntDetail({ id }: { id: string }) {
       out.push({ id: "property", label: property.name, color: PROPERTY_COLOR, shapes: property.boundary, kind: "property" });
     const c = courses.find((x) => x.id === hunt.course_id);
     if (c?.boundary?.length) out.push({ id: c.id, label: c.name, color: courseColor(courses, c.id), shapes: c.boundary, kind: "course" });
+    if (routePreview) out.push({ id: "route-course", label: routePreview.name, color: "#3d6e38", shapes: [routePreview], kind: "preview" });
     return out;
-  }, [hunt, property, courses]);
+  }, [hunt, property, courses, routePreview]);
 
   const mapTracks = useMemo<MapTrack[]>(
     () => [
@@ -325,6 +331,11 @@ function HuntDetail({ id }: { id: string }) {
           <Icon name="arrow_back" className="text-[18px]" /> Hunts
         </Link>
         <span className="ml-auto flex gap-1">
+          {!hunt._pending && (canManage || hunt.created_by === user.id) && (
+            <Link href={`/log?edit=${hunt.id}`} className="btn-secondary min-h-0 px-3 py-1 text-sm">
+              <Icon name="edit" className="text-[18px]" /> Edit
+            </Link>
+          )}
           {prev && (
             <Link href={`/hunt?id=${prev.id}`} className="btn-ghost min-h-0 px-2 py-1" aria-label="Previous hunt on this course">
               <Icon name="chevron_left" />
@@ -357,6 +368,13 @@ function HuntDetail({ id }: { id: string }) {
           <Icon name="cloud_off" /> Saved on this phone, waiting to upload. Garmin tracks can be added once it&apos;s uploaded.
         </div>
       )}
+      {!hunt._pending && legacyBirds(hunt) && (canManage || hunt.created_by === user.id) && (
+        <Link href={`/log?edit=${hunt.id}`} className="mb-3 flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <Icon name="info" />
+          <span className="flex-1">Birds were entered on the old screen (cocks and hens for all birds). Tap to split them into adults and juveniles.</span>
+          <Icon name="chevron_right" />
+        </Link>
+      )}
       <ErrorNote error={error} />
       {notice && (
         <div className="mb-3 flex items-center gap-2 rounded-xl bg-forest-light p-3 text-sm text-forest-dark">
@@ -384,6 +402,10 @@ function HuntDetail({ id }: { id: string }) {
             </span>
           ))}
         </div>
+      )}
+
+      {canManage && tracks.some((x) => !x.dog_id && x.points.length >= 2) && (
+        <RouteToCourse routes={tracks.filter((x) => !x.dog_id && x.points.length >= 2)} huntCourseId={hunt.course_id} onPreview={setRoutePreview} />
       )}
 
       {tracks.length > 0 && canEditTracks && (

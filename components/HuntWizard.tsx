@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { bagLimit, bagStatus } from "@/lib/bag";
 import { errorMessage } from "@/lib/data";
-import { enqueue, insertOp, updateOp, type Op } from "@/lib/outbox";
+import { enqueue, insertOp, isNetworkError, updateOp, SYNCED_EVENT, type Op } from "@/lib/outbox";
 import { clearSession, contactsByDog, sessionHours, type FieldSession } from "@/lib/fieldSession";
 import { localDateISO, seasonForDate, todayISO } from "@/lib/seasons";
 import { fetchConditions, fetchPastConditions, huntWeatherFields } from "@/lib/weather";
@@ -12,7 +12,8 @@ import DogChipGrid from "./DogChipGrid";
 import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
 import { CourseSelect, ErrorNote, NumberField } from "./ui";
-import { birdBreakdown, birdColumns, type BirdCounts } from "@/lib/birds";
+import { birdBreakdown, birdColumns, birdCountsOf, legacyBirds, type BirdCounts } from "@/lib/birds";
+import type { HuntWithRuns } from "@/types/database";
 import { thin, trackStats } from "@/lib/tracks";
 
 export interface HuntForm {
@@ -84,12 +85,43 @@ function formFromSession(s: FieldSession): HuntForm {
   };
 }
 
-export default function HuntWizard({ session }: { session?: FieldSession | null }) {
-  const { property, activeDogs, dogName, courseName, courses } = useProperty();
+/** A saved hunt back into the form (Edit hunt). Hunts from the old Birds screen get the age × sex split proposed. */
+function formFromHunt(h: HuntWithRuns): HuntForm {
+  const b = legacyBirds(h)?.counts ?? birdCountsOf(h);
+  return {
+    ...blankForm(),
+    date: h.date,
+    course_id: h.course_id ?? "",
+    hours_spent: h.hours_spent ?? 0,
+    weather: h.weather ?? "",
+    temperature: h.temperature ?? "",
+    wind: h.wind ?? "",
+    ground: h.ground ?? "",
+    barometric_pressure: h.barometric_pressure ?? "",
+    comments: h.comments ?? "",
+    dogs: h.dog_runs.map((r) => ({ dog_id: r.dog_id, contacts: r.contacts, hours: r.hours ?? h.hours_spent ?? 0 })),
+    coveys_pointed: h.coveys_pointed,
+    coveys_shot: h.coveys_shot,
+    coveys_flushed: h.coveys_flushed,
+    coveys_flushed_wild: h.coveys_flushed_wild,
+    birds_on_covey_rise: h.birds_on_covey_rise,
+    singles_shot: h.singles_shot,
+    adult_cocks: b.adultCocks,
+    adult_hens: b.adultHens,
+    juv_cocks: b.juvCocks,
+    juv_hens: b.juvHens,
+    juv_unsexed: b.juvUnsexed,
+  };
+}
+
+export default function HuntWizard({ session, editing }: { session?: FieldSession | null; editing?: HuntWithRuns | null }) {
+  const { sb, property, activeDogs, dogName, courseName, courses } = useProperty();
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const legacy = useMemo(() => (editing ? legacyBirds(editing) : null), [editing]);
+  // A hunt from the old Birds screen opens on Birds, since that's what needs checking.
+  const [step, setStep] = useState(legacy ? 3 : 0);
   const [showUnsexed, setShowUnsexed] = useState(false);
-  const [form, setForm] = useState<HuntForm>(() => (session ? formFromSession(session) : blankForm()));
+  const [form, setForm] = useState<HuntForm>(() => (editing ? formFromHunt(editing) : session ? formFromSession(session) : blankForm()));
   const [weatherState, setWeatherState] = useState<"idle" | "loading" | "done" | "error">(
     session?.weather ? "done" : "idle",
   );
@@ -120,7 +152,7 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
 
   // Auto-fill weather when starting a fresh hunt for today.
   useEffect(() => {
-    if (!session?.weather && form.date === todayISO() && !form.weather) loadWeather();
+    if (!editing && !session?.weather && form.date === todayISO() && !form.weather) loadWeather();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -148,7 +180,53 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
     return true;
   }, [step, form.date, form.course_id]);
 
+  /** Edit hunt: straight to the server (needs signal), then the dog runs: changed, added, removed. */
+  async function saveEdit(h: HuntWithRuns) {
+    setSaving(true);
+    setError(null);
+    try {
+      const { dogs, adult_cocks: _ac, adult_hens: _ah, juv_cocks: _jc, juv_hens: _jh, juv_unsexed: _ju, ...rest } = form;
+      const { data, error: e1 } = await sb
+        .from("hunts")
+        .update({
+          ...rest,
+          ...birdColumns(birdCounts),
+          // Sent even when 0, so a split can be cleared.
+          juvenile_cocks: Math.max(0, Math.round(form.juv_cocks)),
+          juvenile_hens: Math.max(0, Math.round(form.juv_hens)),
+          season,
+          course_id: form.course_id || null,
+        })
+        .eq("id", h.id)
+        .select("id");
+      if (e1) throw e1;
+      if (!data?.length) throw new Error("Only a manager or the person who logged this hunt can change it.");
+      const before = new Map(h.dog_runs.map((r) => [r.dog_id, r]));
+      for (const d of dogs) {
+        const r = before.get(d.dog_id);
+        const res = r
+          ? r.contacts !== d.contacts || r.hours !== d.hours
+            ? await sb.from("dog_runs").update({ contacts: d.contacts, hours: d.hours }).eq("id", r.id)
+            : null
+          : await sb.from("dog_runs").insert({ id: crypto.randomUUID(), hunt_id: h.id, dog_id: d.dog_id, contacts: d.contacts, hours: d.hours });
+        if (res?.error) throw res.error;
+      }
+      const gone = h.dog_runs.filter((r) => !dogs.some((d) => d.dog_id === r.dog_id)).map((r) => r.id);
+      if (gone.length) {
+        const { error: e2 } = await sb.from("dog_runs").delete().in("id", gone);
+        if (e2) throw e2;
+      }
+      window.dispatchEvent(new CustomEvent(SYNCED_EVENT)); // screens refetch
+      router.push(`/hunt?id=${h.id}`);
+    } catch (e) {
+      const err = e as { message: string; code?: string };
+      setError(isNetworkError(err) ? "No signal right now. Changes to a hunt save when you're back in range; nothing was lost on this screen." : errorMessage(e));
+      setSaving(false);
+    }
+  }
+
   function save() {
+    if (editing) return void saveEdit(editing);
     setSaving(true);
     setError(null);
     try {
@@ -237,7 +315,7 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
         ))}
       </ol>
 
-      {session && (
+      {session && !editing && (
         <div className="mb-3 flex items-center gap-2 rounded-xl bg-forest-light p-3 text-sm text-forest-dark">
           <Icon name="my_location" />
           From Field Mode: {session.marks.length} GPS mark{session.marks.length === 1 ? "" : "s"} will be attached to
@@ -378,6 +456,22 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
             <div>
               <h3 className="mb-1 font-semibold">Birds in the bag</h3>
               <p className="mb-3 text-xs text-bark">Each bird once: by its age, then cock or hen.</p>
+              {legacy && (
+                <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  <div className="font-semibold">Entered on the old Birds screen</div>
+                  <p className="mt-1">
+                    It had {plural(legacy.card.cocks, "cock")} and {plural(legacy.card.hens, "hen")} for all birds, {legacy.card.juveniles} of them{" "}
+                    {legacy.card.juveniles === 1 ? "a juvenile" : "juveniles"}.{" "}
+                    {legacy.sure
+                      ? "So they were all juveniles: they're filled in below. Check, then save."
+                      : `So ${legacy.card.total - legacy.card.juveniles === 1 ? "1 was an adult" : `${legacy.card.total - legacy.card.juveniles} were adults`}. Fill in which were cocks and hens by age.`}
+                  </p>
+                  <div className={`mt-1 tabular-nums ${birds.cocks === legacy.card.cocks && birds.hens === legacy.card.hens && birds.total === legacy.card.total ? "text-forest-dark" : ""}`}>
+                    Should come to: Cocks {legacy.card.cocks} · Hens {legacy.card.hens} · Total {legacy.card.total}
+                    {birds.cocks === legacy.card.cocks && birds.hens === legacy.card.hens && birds.total === legacy.card.total ? " ✓" : ""}
+                  </div>
+                </div>
+              )}
               <div className="space-y-3 rounded-xl border border-line bg-white p-3">
                 <div>
                   <div className="mb-1 text-sm font-semibold text-forest-dark">Adults</div>
@@ -496,13 +590,15 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
           </button>
         ) : (
           <button type="button" className="btn-primary flex-1" disabled={saving || !form.course_id} onClick={save}>
-            <Icon name="save" /> {saving ? "Saving…" : "Save hunt"}
+            <Icon name="save" /> {saving ? "Saving…" : editing ? "Save changes" : "Save hunt"}
           </button>
         )}
       </div>
     </div>
   );
 }
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 function AutoCalc({ label, value, formula }: { label: string; value: number; formula: string }) {
   return (
