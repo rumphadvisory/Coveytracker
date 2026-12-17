@@ -162,6 +162,8 @@ export type GpsMarkRow = {
   category?: string | null;
   /** Scout: rough covey size, if counted. */
   birds?: number | null;
+  /** The hunt area (dove field, pond…) a scouting mark is for. Absent before migration 20261226. */
+  area_id?: string | null;
 }
 
 export type CoveyCountRow = {
@@ -291,7 +293,38 @@ export type HabitatWorkRow = {
   lng: number | null;
   parcel_id: string | null;
   course_id: string | null;
+  /** Hunt area this job is for (dove field prep). Absent before migration 20261226. */
+  area_id?: string | null;
   notes: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+/** A stand on a hunt area: numbered, optionally pinned. */
+export type AreaStand = { n: number; lat: number; lng: number };
+/** A no-shoot line (a wire, a road, a house side): [lng, lat] points. */
+export type AreaHazard = { name: string; line: [number, number][] };
+
+/** Dove fields (and next ponds / deer areas) a club sets up itself (migration 20261226). */
+export type HuntAreaRow = {
+  id: string;
+  property_id: string;
+  kind: "dove_field" | "pond" | "deer_area";
+  name: string;
+  acres: number | null;
+  boundary: BoundaryShape[] | null;
+  lat: number | null;
+  lng: number | null;
+  crops: string[];
+  planted_on: string | null;
+  electric_fence: boolean | null;
+  burn: boolean | null;
+  stand_count: number | null;
+  stands: AreaStand[];
+  hazards: AreaHazard[];
+  notes: string | null;
+  sort: number;
+  archived: boolean;
   created_by: string | null;
   created_at: string;
 };
@@ -304,6 +337,8 @@ export type DoveShootRow = {
   /** Field name as typed or taken from a course/parcel. */
   field: string | null;
   course_id: string | null;
+  /** Dove field (hunt area) this shoot was on. Absent before migration 20261226. */
+  area_id?: string | null;
   parcel_id: string | null;
   lat: number | null;
   lng: number | null;
@@ -485,6 +520,7 @@ export type Database = {
       bird_lots: Table<BirdLotRow, "property_id" | "count">;
       bird_releases: Table<BirdReleaseRow, "property_id" | "count">;
       preserve_hunters: Table<PreserveHunterRow, "property_id" | "name">;
+      hunt_areas: Table<HuntAreaRow, "property_id" | "name">;
     };
     Views: { [_ in never]: never };
     Functions: {

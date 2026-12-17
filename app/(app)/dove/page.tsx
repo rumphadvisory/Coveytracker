@@ -6,7 +6,9 @@ import Icon from "@/components/Icon";
 import { useProperty } from "@/components/PropertyProvider";
 import { useOutbox } from "@/components/QueueSync";
 import { ErrorNote, OfflineNote, PageHeader } from "@/components/ui";
-import { useDoveShoots } from "@/components/useCounts";
+import DoveFields from "@/components/DoveFields";
+import DoveSetup from "@/components/DoveSetup";
+import { useDoveShoots, useHabitat, useHuntAreas, useMarks } from "@/components/useCounts";
 import { errorMessage } from "@/lib/data";
 import {
   DOVE_BAG,
@@ -103,6 +105,16 @@ export default function DovePage() {
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [showAll, setShowAll] = useState(false);
   const season = currentSeason();
+  // Dove fields the club set up (self-serve walkthrough), their prep work and this season's scouting.
+  const { areas: areaRows, reload: reloadAreas } = useHuntAreas("dove_field");
+  const areas = useMemo(() => areaRows ?? [], [areaRows]);
+  const { work } = useHabitat();
+  const { marks } = useMarks(season);
+  const [setup, setSetup] = useState<null | "fields" | "stands" | "crops" | "auto">(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("setup");
+    if (q) setSetup(q === "fields" || q === "stands" || q === "crops" ? q : "auto");
+  }, []);
 
   useEffect(() => {
     setLive(loadLive(property.id));
@@ -126,8 +138,8 @@ export default function DovePage() {
   const totals = useMemo(() => doveTotals(thisSeason), [thisSeason]);
   const fields = useMemo(() => fieldStats(all), [all]);
   const fieldNames = useMemo(
-    () => [...new Set([...all.map((s) => s.field?.trim()).filter((f): f is string => !!f), ...courses.map((c) => c.name), ...farm.parcels.map((p) => p.name)])],
-    [all, courses, farm.parcels],
+    () => [...new Set([...areas.map((a) => a.name), ...all.map((s) => s.field?.trim()).filter((f): f is string => !!f), ...courses.map((c) => c.name), ...farm.parcels.map((p) => p.name)])],
+    [areas, all, courses, farm.parcels],
   );
 
   /** Course / parcel links for a field name or a spot. */
@@ -199,7 +211,12 @@ export default function DovePage() {
 
   function save(row: Omit<DoveShootRow, "id" | "property_id" | "created_by" | "created_at">, msg: string) {
     try {
-      enqueue(property.id, insertOp(property.id, "dove_shoots", { id: crypto.randomUUID(), property_id: property.id, ...row }));
+      // A shoot on a set-up dove field (by name, or by where it was) is tied to that field.
+      const n = (row.field ?? "").trim().toLowerCase();
+      const area =
+        areas.find((a) => a.name.trim().toLowerCase() === n) ??
+        (row.lat != null && row.lng != null ? areas.find((a) => containsPoint(a.boundary, row.lat!, row.lng!)) : undefined);
+      enqueue(property.id, insertOp(property.id, "dove_shoots", { id: crypto.randomUUID(), property_id: property.id, ...row, ...(area ? { area_id: area.id } : {}) }));
       flush();
       setFlash(msg);
       setTimeout(() => setFlash(null), 2400);
@@ -430,6 +447,21 @@ export default function DovePage() {
     );
   }
 
+  // ---- Setup walkthrough --------------------------------------------------------------------------
+  if (setup && canManage)
+    return (
+      <DoveSetup
+        areas={areas}
+        work={work ?? []}
+        reload={reloadAreas}
+        start={setup === "auto" ? undefined : setup}
+        onClose={() => {
+          setSetup(null);
+          if (window.location.search.includes("setup")) window.history.replaceState(null, "", "/dove");
+        }}
+      />
+    );
+
   // ---- Overview -----------------------------------------------------------------------------------
   const list = showAll ? all : all.slice(0, 10);
   return (
@@ -443,6 +475,8 @@ export default function DovePage() {
           {flash}
         </div>
       )}
+
+      {areaRows && <DoveFields areas={areas} work={work ?? []} marks={marks ?? []} onSetup={(step) => setSetup(step ?? "auto")} />}
 
       <section className="card space-y-3">
         <h2 className="h-section flex items-center gap-2">

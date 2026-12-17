@@ -112,6 +112,13 @@ export const FAQ: FaqSection[] = [
         linkText: "Open Dove",
       },
       {
+        id: "dove-fields",
+        q: "How do I set up our dove fields, stands and planting?",
+        a: "Hunt → Dove → Start setup (owners and managers). Three short steps, each saved as you go: 1. Fields: paste your field list straight from Excel or Google Sheets (Field, Acres, Crop or Planted, Hunters or Stands, Electric fence, Burn, in any order), add fields one by one, or upload a Google Earth KML/KMZ with outlines. 2. Stands: how many guns each field holds, or tap Drop stands and tap the map for numbered stand pins; Draw outline is optional. 3. Crops & prep: pick what's planted and the planting date. Each field then shows when the seed should be ready (sunflower about 90–110 days, millet 60–90), and the usual prep steps (burn down, bush hog, till, plant, weed control, burn or mow strips) go on your work plan, where you can change dates or mark them done. On each field card, Scout records doves seen (feeding, loafing or flying over), so you can see which fields are holding birds before a hunt.",
+        href: "/dove?setup=1",
+        linkText: "Set up dove fields",
+      },
+      {
         id: "game",
         q: "Can I record woodcock, turkeys or other game I see?",
         a: "Yes. In Field Mode tap Other game under the big buttons, pick flushed, seen or heard and how many, then tap the species. In Scout use Other game. Sightings show on the hunt page and on the Covey map's Other game layer, and never change your quail numbers.",

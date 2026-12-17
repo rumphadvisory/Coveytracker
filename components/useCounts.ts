@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { fetchBirdLots, fetchBirdReleases, fetchPreserveHunters, pendingLedger, fetchCounts, fetchDoveShoots, fetchHabitat, pendingDoveShoots, fetchMarks, pendingCounts, pendingHabitat, pendingMarks, withPending, type Pending } from "@/lib/data";
-import type { BirdLotRow, BirdReleaseRow, PreserveHunterRow, CoveyCountRow, DoveShootRow, GpsMarkRow, HabitatWorkRow } from "@/types/database";
+import type { BirdLotRow, BirdReleaseRow, PreserveHunterRow, CoveyCountRow, DoveShootRow, GpsMarkRow, HabitatWorkRow, HuntAreaRow } from "@/types/database";
 import { useProperty } from "./PropertyProvider";
 import { useCachedQuery } from "./useCachedQuery";
 
@@ -87,4 +87,19 @@ export function useBirdLedger() {
       regQ.reload();
     },
   };
+}
+
+/** Dove fields (and later ponds / deer areas) set up for the place. Cached first; written online by managers. */
+export function useHuntAreas(kind: HuntAreaRow["kind"]) {
+  const { sb, property } = useProperty();
+  const q = useCachedQuery(`areas:${property.id}:${kind}`, async () => {
+    const { data, error } = await sb.from("hunt_areas").select("*").eq("property_id", property.id).eq("kind", kind).eq("archived", false).order("sort").order("created_at");
+    if (error) {
+      // Before migration 20261226 the table isn't there: no areas yet.
+      if (/hunt_areas/.test(error.message) && /does not exist|schema cache/i.test(error.message)) return [] as HuntAreaRow[];
+      throw error;
+    }
+    return (data ?? []) as HuntAreaRow[];
+  });
+  return { areas: q.data, error: q.error, offline: q.offline, reload: q.reload };
 }

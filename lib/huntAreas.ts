@@ -1,0 +1,198 @@
+// Hunt areas set up by the club itself (self-serve walkthrough): dove fields now, ponds and deer areas next.
+// Pure helpers: the field table a club pastes from its spreadsheet, crops and when a field is ready, the usual
+// prep steps from the planting date, scouting per field, and how far setup has got.
+import type { HabitatKind, HabitatWorkRow, GpsMarkRow, HuntAreaRow } from "../types/database.ts";
+
+export const DAY = 86_400_000;
+
+export type CropId = "sunflower" | "millet" | "wheat" | "corn" | "sorghum" | "other";
+
+/** Days from planting to seed for doves (dry down included). Wheat is usually top-sown or a strip; no clock. */
+export const CROPS: Record<CropId, { label: string; days: [number, number] | null; color: string }> = {
+  sunflower: { label: "Sunflower", days: [90, 110], color: "#e0a800" },
+  millet: { label: "Millet", days: [60, 90], color: "#b5793a" },
+  wheat: { label: "Wheat", days: null, color: "#c9b458" },
+  corn: { label: "Corn", days: [100, 120], color: "#d4c04a" },
+  sorghum: { label: "Sorghum", days: [90, 110], color: "#a0522d" },
+  other: { label: "Other", days: null, color: "#7a8b6f" },
+};
+export const CROP_ORDER = Object.keys(CROPS) as CropId[];
+
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const at = (d: string) => Date.parse(`${d}T12:00:00Z`);
+export const addDays = (d: string, n: number) => iso(at(d) + n * DAY);
+
+/** Crop words in free text ("Sunflower and millet", "milo", "Browntop") → crop ids. */
+export function parseCrops(text: string): CropId[] {
+  const t = text.toLowerCase();
+  const out: CropId[] = [];
+  const add = (c: CropId) => out.includes(c) || out.push(c);
+  if (/sunflower|sun ?flower/.test(t)) add("sunflower");
+  if (/millet|browntop|proso|japanese/.test(t)) add("millet");
+  if (/wheat/.test(t)) add("wheat");
+  if (/corn|maize/.test(t)) add("corn");
+  if (/sorghum|milo/.test(t)) add("sorghum");
+  if (!out.length && t.trim()) add("other");
+  return out;
+}
+
+/** When the field's seed should be ready: the slowest crop with a clock decides. */
+export function readyWindow(crops: readonly string[], plantedOn: string | null | undefined): { from: string; to: string } | null {
+  if (!plantedOn) return null;
+  const clocks = crops.map((c) => CROPS[c as CropId]?.days).filter((d): d is [number, number] => !!d);
+  if (!clocks.length) return null;
+  const min = Math.max(...clocks.map((d) => d[0]));
+  const max = Math.max(...clocks.map((d) => d[1]));
+  return { from: addDays(plantedOn, min), to: addDays(plantedOn, max) };
+}
+
+/** "Ready Aug 20–Sep 9", "Ready now", "Ready in 12 days". */
+export function readyText(win: { from: string; to: string } | null, today: string): string {
+  if (!win) return "";
+  if (today >= win.from) return today > win.to ? "Seed ready" : "Ready now";
+  const days = Math.round((at(win.from) - at(today)) / DAY);
+  return days <= 45 ? `Ready in ${days} day${days === 1 ? "" : "s"}` : `Ready ${short(win.from)}–${short(win.to)}`;
+}
+export const short = (d: string) => new Date(at(d)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+// ── The field table pasted from a spreadsheet ────────────────────────────────
+
+export type ParsedField = {
+  name: string;
+  acres: number | null;
+  crops: CropId[];
+  stands: number | null;
+  electricFence: boolean | null;
+  burn: boolean | null;
+};
+
+type Col = keyof ParsedField;
+const HEADERS: [Col, RegExp][] = [
+  ["acres", /acre|\bac\b|size/],
+  ["crops", /crop|plant|seed/],
+  ["stands", /hunter|gun|stand|blind|spot|shooter/],
+  ["electricFence", /fence/],
+  ["burn", /burn/],
+  ["name", /field|name|#/],
+];
+
+function yesNo(v: string): boolean | null {
+  const t = v.trim().toLowerCase();
+  if (/^(y|yes|true|x|1)$/.test(t)) return true;
+  if (/^(n|no|false|0)$/.test(t)) return false;
+  return null;
+}
+
+function num(v: string): number | null {
+  const m = v.replace(/,/g, "").match(/\d+(\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+
+/** Rows pasted from Excel/Sheets (tabs), a CSV, or typed with commas. A header row is recognised by its words
+ *  (Field, Acres, Crop/Planted, Hunters/Guns/Stands, Fence, Burn); without one the order is name, acres, crop, stands. */
+export function parseFieldTable(text: string): { fields: ParsedField[]; columns: Col[]; skipped: number } {
+  const lines = text.split(/\r?\n/).map((l) => l.trimEnd()).filter((l) => l.trim());
+  if (!lines.length) return { fields: [], columns: [], skipped: 0 };
+  const sep = lines.some((l) => l.includes("\t")) ? "\t" : lines.some((l) => l.includes(",")) ? "," : /\s{2,}/;
+  const rows = lines.map((l) => l.split(sep).map((c) => c.trim().replace(/^"|"$/g, "")));
+  let columns: (Col | null)[] = [];
+  const head = rows[0].map((c) => c.toLowerCase());
+  const looksLikeHeader = head.some((h) => /acre|crop|plant|hunter|gun|stand|fence|burn/.test(h)) && !head.some((h) => /^\d+(\.\d+)?$/.test(h));
+  if (looksLikeHeader) {
+    const used = new Set<Col>();
+    columns = head.map((h) => {
+      const hit = HEADERS.find(([col, re]) => !used.has(col) && re.test(h));
+      if (hit) used.add(hit[0]);
+      return hit ? hit[0] : null;
+    });
+    if (!columns.includes("name")) columns[columns.findIndex((c) => c === null) >= 0 ? columns.findIndex((c) => c === null) : 0] = "name";
+    rows.shift();
+  } else {
+    columns = ["name", "acres", "crops", "stands", "electricFence", "burn"];
+  }
+  const fields: ParsedField[] = [];
+  let skipped = 0;
+  for (const r of rows) {
+    const f: ParsedField = { name: "", acres: null, crops: [], stands: null, electricFence: null, burn: null };
+    r.forEach((cell, i) => {
+      const col = columns[i];
+      if (!col || !cell) return;
+      if (col === "name") f.name = cell.slice(0, 120);
+      else if (col === "acres") f.acres = num(cell);
+      else if (col === "crops") f.crops = parseCrops(cell);
+      else if (col === "stands") f.stands = num(cell) == null ? null : Math.min(200, Math.round(num(cell)!));
+      else f[col] = yesNo(cell);
+    });
+    if (!f.name) skipped++;
+    else fields.push(f);
+  }
+  return { fields, columns: [...new Set(columns.filter((c): c is Col => !!c))], skipped };
+}
+
+// ── Prep steps from the planting date ────────────────────────────────────────
+
+export const PREP_PREFIX = "Dove prep: ";
+
+export type PrepStep = { key: string; label: string; kind: HabitatKind; date: string };
+
+/** The usual dove-field work around a planting date (adjustable after): burn down, bush hog, till, plant, weed
+ *  control for sunflowers, then burn or mow strips when the seed is ready. */
+export function prepPlan(crops: readonly string[], plantedOn: string, burn: boolean | null): PrepStep[] {
+  const steps: PrepStep[] = [
+    { key: "burndown", label: "Burn down (herbicide)", kind: "herbicide", date: addDays(plantedOn, -20) },
+    { key: "bushhog", label: "Bush hog", kind: "mow", date: addDays(plantedOn, -13) },
+    { key: "till", label: "Till", kind: "disc", date: plantedOn },
+    { key: "plant", label: `Plant ${crops.map((c) => CROPS[c as CropId]?.label.toLowerCase() ?? c).join(" and ") || "the field"}`, kind: "food_plot", date: plantedOn },
+  ];
+  if (crops.includes("sunflower")) {
+    steps.push({ key: "pre", label: "Pre-emergent", kind: "herbicide", date: plantedOn });
+    steps.push({ key: "post", label: "Post-emergent", kind: "herbicide", date: addDays(plantedOn, 30) });
+  }
+  const win = readyWindow(crops, plantedOn);
+  if (win) steps.push({ key: "strips", label: burn ? "Burn strips" : "Mow strips", kind: burn ? "burn" : "mow", date: win.from });
+  return steps;
+}
+
+/** Prep work recorded for a field: what's done, and the next planned step. */
+export function prepStatus(work: readonly HabitatWorkRow[], areaId: string) {
+  const mine = work.filter((w) => w.area_id === areaId).sort((a, b) => a.date.localeCompare(b.date));
+  const planned = mine.filter((w) => w.status === "planned");
+  return { done: mine.length - planned.length, total: mine.length, next: planned[0] ?? null };
+}
+
+export const prepLabel = (w: Pick<HabitatWorkRow, "notes">) => (w.notes ?? "").split("\n")[0].replace(PREP_PREFIX, "") || "Prep";
+
+// ── Scouting ─────────────────────────────────────────────────────────────────
+
+export const ACTIVITIES = [
+  { id: "feeding", label: "Feeding" },
+  { id: "loafing", label: "Loafing" },
+  { id: "flying", label: "Flying over" },
+] as const;
+
+/** Dove scouting on a field, newest first, with the change from the scout before. */
+export function scoutSummary(marks: readonly GpsMarkRow[], areaId: string) {
+  const list = marks
+    .filter((m) => m.area_id === areaId && m.type === "sighting" && (m.species ?? "dove") === "dove")
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  const last = list[0] ?? null;
+  const prev = list[1] ?? null;
+  const n = (m: GpsMarkRow | null) => m?.birds ?? 0;
+  const trend: "up" | "down" | "flat" | null = last && prev ? (n(last) > n(prev) * 1.15 ? "up" : n(last) < n(prev) * 0.85 ? "down" : "flat") : null;
+  return { list, last, trend };
+}
+
+// ── Stands and setup progress ────────────────────────────────────────────────
+
+export const standCount = (a: Pick<HuntAreaRow, "stands" | "stand_count">) => (a.stands?.length ? a.stands.length : a.stand_count ?? 0);
+
+export type SetupStep = { key: "fields" | "stands" | "crops"; label: string; done: boolean };
+
+export function setupSteps(areas: readonly HuntAreaRow[]): SetupStep[] {
+  const live = areas.filter((a) => !a.archived);
+  return [
+    { key: "fields", label: "Add your fields", done: live.length > 0 },
+    { key: "stands", label: "Stands on each field", done: live.length > 0 && live.every((a) => standCount(a) > 0) },
+    { key: "crops", label: "Crop and planting date", done: live.length > 0 && live.every((a) => a.crops.length > 0 && !!a.planted_on) },
+  ];
+}
