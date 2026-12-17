@@ -16,6 +16,9 @@ export interface Totals {
   hens: number;
   adult: number;
   juvenile: number;
+  /** Juveniles recorded as cocks / hens (cocks and hens above are adults). */
+  juvCocks: number;
+  juvHens: number;
   totalBirds: number;
 }
 
@@ -35,6 +38,8 @@ export function totals(hunts: HuntWithRuns[]): Totals {
     hens: 0,
     adult: 0,
     juvenile: 0,
+    juvCocks: 0,
+    juvHens: 0,
     totalBirds: 0,
   };
   for (const h of hunts) {
@@ -51,6 +56,8 @@ export function totals(hunts: HuntWithRuns[]): Totals {
     t.hens += h.total_birds_hens ?? 0;
     t.adult += h.total_birds_adult ?? 0;
     t.juvenile += h.total_birds_juvenile ?? 0;
+    t.juvCocks += h.juvenile_cocks ?? 0;
+    t.juvHens += h.juvenile_hens ?? 0;
   }
   t.totalBirds = t.adult + t.juvenile;
   return t;

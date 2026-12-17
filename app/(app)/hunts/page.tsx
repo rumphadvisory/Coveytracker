@@ -114,10 +114,12 @@ export default function HuntsPage() {
                           ["Coveys seen", h.total_coveys_seen],
                           ["Birds on rise", h.birds_on_covey_rise],
                           ["Singles shot", h.singles_shot],
-                          ["Cocks", h.total_birds_cocks],
-                          ["Hens", h.total_birds_hens],
-                          ["Adult", h.total_birds_adult],
-                          ["Juvenile", h.total_birds_juvenile],
+                          ["Adult cocks", h.total_birds_cocks],
+                          ["Adult hens", h.total_birds_hens],
+                          ["Juvenile cocks", h.juvenile_cocks ?? 0],
+                          ["Juvenile hens", h.juvenile_hens ?? 0],
+                          ["Adults", h.total_birds_adult],
+                          ["Juveniles", h.total_birds_juvenile],
                           ["Contacts", h.total_contacts],
                         ] as const
                       ).map(([k, v]) => (

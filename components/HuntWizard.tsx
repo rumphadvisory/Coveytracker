@@ -12,6 +12,8 @@ import DogChipGrid from "./DogChipGrid";
 import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
 import { CourseSelect, ErrorNote, NumberField } from "./ui";
+import { birdBreakdown, birdColumns, type BirdCounts } from "@/lib/birds";
+import { thin, trackStats } from "@/lib/tracks";
 
 export interface HuntForm {
   date: string;
@@ -30,9 +32,12 @@ export interface HuntForm {
   coveys_flushed_wild: number;
   birds_on_covey_rise: number;
   singles_shot: number;
-  total_birds_cocks: number;
-  total_birds_hens: number;
-  total_birds_juvenile: number;
+  /** Birds in the bag by age and sex (lib/birds.ts maps them to the hunts columns). */
+  adult_cocks: number;
+  adult_hens: number;
+  juv_cocks: number;
+  juv_hens: number;
+  juv_unsexed: number;
 }
 
 const STEPS = ["Basics", "Dogs", "Coveys", "Birds", "Review"] as const;
@@ -56,9 +61,11 @@ function blankForm(): HuntForm {
     coveys_flushed_wild: 0,
     birds_on_covey_rise: 0,
     singles_shot: 0,
-    total_birds_cocks: 0,
-    total_birds_hens: 0,
-    total_birds_juvenile: 0,
+    adult_cocks: 0,
+    adult_hens: 0,
+    juv_cocks: 0,
+    juv_hens: 0,
+    juv_unsexed: 0,
   };
 }
 
@@ -81,6 +88,7 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
   const { property, activeDogs, dogName, courseName, courses } = useProperty();
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const [showUnsexed, setShowUnsexed] = useState(false);
   const [form, setForm] = useState<HuntForm>(() => (session ? formFromSession(session) : blankForm()));
   const [weatherState, setWeatherState] = useState<"idle" | "loading" | "done" | "error">(
     session?.weather ? "done" : "idle",
@@ -117,9 +125,10 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
   }, []);
 
   const totalCoveysSeen = form.coveys_pointed + form.coveys_flushed_wild;
-  const totalAdult = form.total_birds_cocks + form.total_birds_hens;
+  const birdCounts: BirdCounts = { adultCocks: form.adult_cocks, adultHens: form.adult_hens, juvCocks: form.juv_cocks, juvHens: form.juv_hens, juvUnsexed: form.juv_unsexed };
+  const birds = birdBreakdown(birdCounts);
   const bag = useMemo(() => bagLimit(property, form.date || todayISO()), [property, form.date]);
-  const bagged = bag ? bagStatus(totalAdult + form.total_birds_juvenile, bag.limit) : null;
+  const bagged = bag ? bagStatus(birds.total, bag.limit) : null;
   const totalContacts = form.dogs.reduce((a, d) => a + d.contacts, 0);
   const season = seasonForDate(form.date);
 
@@ -145,11 +154,12 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
     try {
       // Saved on the phone first and uploaded in order by QueueSync, so this works with no signal:
       // the hunt, then its dog runs, then the field session's marks are pointed at it.
-      const { dogs, ...rest } = form;
+      const { dogs, adult_cocks: _ac, adult_hens: _ah, juv_cocks: _jc, juv_hens: _jh, juv_unsexed: _ju, ...rest } = form;
       const huntId = crypto.randomUUID();
       const ops: Op[] = [
         insertOp(property.id, "hunts", {
           ...rest,
+          ...birdColumns(birdCounts),
           id: huntId,
           property_id: property.id,
           season,
@@ -165,6 +175,27 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
           }),
         ),
       ];
+      // The route walked in Field Mode becomes the hunter's track on the hunt map (dog_id null).
+      const route = session?.route ?? [];
+      if (route.length >= 2) {
+        const points = thin(route);
+        const st = trackStats(points);
+        ops.push(
+          insertOp(property.id, "dog_tracks", {
+            id: crypto.randomUUID(),
+            property_id: property.id,
+            hunt_id: huntId,
+            dog_id: null,
+            name: "Hunter (Field Mode)",
+            points,
+            distance_m: Math.round(st.distanceM),
+            duration_s: st.durationS,
+            moving_s: st.movingS,
+            started_at: st.startedAt ? new Date(st.startedAt * 1000).toISOString() : null,
+            ended_at: st.endedAt ? new Date(st.endedAt * 1000).toISOString() : null,
+          }),
+        );
+      }
       if (session?.marks.length) {
         ops.push(updateOp(property.id, "gps_marks", session.marks.map((m) => m.id), { hunt_id: huntId }));
       }
@@ -344,14 +375,54 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
 
         {step === 3 && (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <NumberField label="Birds on covey rise" value={form.birds_on_covey_rise} onChange={(n) => set("birds_on_covey_rise", Math.round(n))} />
-              <NumberField label="Singles shot" value={form.singles_shot} onChange={(n) => set("singles_shot", Math.round(n))} />
-              <NumberField label="Cocks" value={form.total_birds_cocks} onChange={(n) => set("total_birds_cocks", Math.round(n))} />
-              <NumberField label="Hens" value={form.total_birds_hens} onChange={(n) => set("total_birds_hens", Math.round(n))} />
-              <NumberField label="Juvenile" value={form.total_birds_juvenile} onChange={(n) => set("total_birds_juvenile", Math.round(n))} />
+            <div>
+              <h3 className="mb-1 font-semibold">Birds in the bag</h3>
+              <p className="mb-3 text-xs text-bark">Each bird once: by its age, then cock or hen.</p>
+              <div className="space-y-3 rounded-xl border border-line bg-white p-3">
+                <div>
+                  <div className="mb-1 text-sm font-semibold text-forest-dark">Adults</div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <NumberField label="Cocks" value={form.adult_cocks} onChange={(n) => set("adult_cocks", Math.round(n))} />
+                    <NumberField label="Hens" value={form.adult_hens} onChange={(n) => set("adult_hens", Math.round(n))} />
+                  </div>
+                </div>
+                <div className="border-t border-line pt-3">
+                  <div className="mb-1 text-sm font-semibold text-forest-dark">Juveniles</div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <NumberField label="Cocks" value={form.juv_cocks} onChange={(n) => set("juv_cocks", Math.round(n))} />
+                    <NumberField label="Hens" value={form.juv_hens} onChange={(n) => set("juv_hens", Math.round(n))} />
+                  </div>
+                  {form.juv_unsexed > 0 || showUnsexed ? (
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <NumberField label="Sex not known" value={form.juv_unsexed} onChange={(n) => set("juv_unsexed", Math.round(n))} />
+                    </div>
+                  ) : (
+                    <button type="button" className="mt-2 text-xs font-semibold text-forest underline" onClick={() => setShowUnsexed(true)}>
+                      Couldn&apos;t tell cock from hen on a juvenile?
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
-            <AutoCalc label="Total adult birds" value={totalAdult} formula="cocks + hens" />
+            <div className="rounded-xl bg-forest-light px-4 py-3 text-forest-dark">
+              <div className="flex items-center justify-between">
+                <div className="font-semibold">Total birds</div>
+                <div className="font-display text-3xl tabular-nums">{birds.total}</div>
+              </div>
+              <div className="mt-1 grid grid-cols-2 gap-x-4 text-sm tabular-nums">
+                <span>Adults {birds.adults}</span>
+                <span>Juveniles {birds.juveniles}</span>
+                <span>Cocks {birds.cocks}</span>
+                <span>Hens {birds.hens}{birds.unsexed ? ` · ${birds.unsexed} not sexed` : ""}</span>
+              </div>
+            </div>
+            <div>
+              <h3 className="mb-2 font-semibold">Shooting</h3>
+              <div className="grid grid-cols-2 gap-3">
+                <NumberField label="Birds on covey rise" value={form.birds_on_covey_rise} onChange={(n) => set("birds_on_covey_rise", Math.round(n))} />
+                <NumberField label="Singles shot" value={form.singles_shot} onChange={(n) => set("singles_shot", Math.round(n))} />
+              </div>
+            </div>
             {bag && bagged && (
               <p className={`rounded-xl border p-2 text-xs ${bagged.over ? "border-amber-300 bg-amber-50 text-amber-900" : "border-line bg-white text-bark"}`}>
                 <Icon name="rule" className="mr-1 align-middle text-[16px]" />
@@ -390,10 +461,12 @@ export default function HuntWizard({ session }: { session?: FieldSession | null 
                 ["Coveys seen", totalCoveysSeen],
                 ["Birds on rise", form.birds_on_covey_rise],
                 ["Singles shot", form.singles_shot],
-                ["Cocks", form.total_birds_cocks],
-                ["Hens", form.total_birds_hens],
-                ["Adult", totalAdult],
-                ["Juvenile", form.total_birds_juvenile],
+                ["Adult cocks", form.adult_cocks],
+                ["Adult hens", form.adult_hens],
+                ["Juvenile cocks", form.juv_cocks],
+                ["Juvenile hens", form.juv_hens],
+                ...(form.juv_unsexed ? ([["Juveniles not sexed", form.juv_unsexed]] as const) : []),
+                ["Total birds", `${birds.total} (${birds.adults} adult, ${birds.juveniles} juvenile)`],
               ] as const
             ).map(([k, v]) => (
               <div key={k} className="border-b border-line pb-1">

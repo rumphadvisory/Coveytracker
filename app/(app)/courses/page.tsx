@@ -49,9 +49,9 @@ export default function CoursesPage() {
                 <StatBox label="Flushed wild" value={t.wild} />
                 <StatBox label="Contacts" value={t.contacts} accent="#257de0" />
                 <StatBox label="Total birds" value={t.totalBirds} />
-                <StatBox label="Cocks" value={t.cocks} />
-                <StatBox label="Hens" value={t.hens} />
-                <StatBox label="Juvenile" value={t.juvenile} />
+                <StatBox label="Adult cocks" value={t.cocks} />
+                <StatBox label="Adult hens" value={t.hens} />
+                <StatBox label="Juveniles" value={t.juvenile} sub={t.juvCocks + t.juvHens ? `${t.juvCocks}♂ ${t.juvHens}♀` : undefined} />
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 <RatePill label="Shot vs seen" value={fmtPct(r.shotVsSeen)} />
