@@ -2,7 +2,7 @@
 // Pure helpers shared by the Map page and tests.
 import { seasonForDate } from "./seasons.ts";
 
-export type LayerKey = "parcels" | "courses" | "work" | "coveys" | "contacts" | "routes" | "counts" | "scout" | "game";
+export type LayerKey = "parcels" | "courses" | "work" | "coveys" | "contacts" | "routes" | "counts" | "scout" | "game" | "dove";
 
 export const LAYERS: { key: LayerKey; label: string; icon: string; hint: string }[] = [
   { key: "parcels", label: "Parcels", icon: "border_outer", hint: "Farm parcel outlines" },
@@ -14,10 +14,11 @@ export const LAYERS: { key: LayerKey; label: string; icon: string; hint: string 
   { key: "counts", label: "Covey counts", icon: "hearing", hint: "Fall listening points" },
   { key: "scout", label: "Scout notes", icon: "explore", hint: "Habitat notes by category" },
   { key: "game", label: "Other game", icon: "flutter_dash", hint: "Woodcock, turkey, doves, predators… by species" },
+  { key: "dove", label: "Dove fields", icon: "grass", hint: "Field outlines (gold) and numbered stands" },
 ];
 
 export type Layers = Record<LayerKey, boolean>;
-export const DEFAULT_LAYERS: Layers = { parcels: true, courses: true, work: false, coveys: true, contacts: true, routes: false, counts: false, scout: true, game: true };
+export const DEFAULT_LAYERS: Layers = { parcels: true, courses: true, work: false, coveys: true, contacts: true, routes: false, counts: false, scout: true, game: true, dove: true };
 
 /** Saved per device; anything missing or unreadable falls back to the defaults. */
 export function parseLayers(raw: string | null): Layers {

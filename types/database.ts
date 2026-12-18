@@ -44,6 +44,8 @@ export type PropertyRow = {
   kennel_id?: string | null;
   /** What this place is to its people: owned/managed land, or a hunter place (lib/places.ts). */
   kind?: "property" | "public_land" | "lease" | "preserve";
+  /** What is hunted here (lib/huntAreas GAME ids); null until asked. Migration 20261227. */
+  game?: string[] | null;
   /** Shooting preserve license details (lib/preserve.ts PreserveInfo); null until filled in. */
   preserve?: import("@/lib/preserve").PreserveInfo | null;
   owner_id: string;
