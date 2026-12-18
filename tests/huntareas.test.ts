@@ -77,3 +77,12 @@ test("fields from parcels and courses already outlined", async () => {
   assert.ok(r[1].acres > 10 && r[1].acres < 13);
   assert.equal(r[1].boundary[0].name, "Bottom");
 });
+
+test("planting window works back from the opener", async () => {
+  const { plantingWindow, nextOpener } = await import("../lib/huntAreas.ts");
+  assert.deepEqual(plantingWindow(["sunflower"], "2027-09-01"), { from: "2027-05-14", to: "2027-06-03" });
+  assert.deepEqual(plantingWindow(["millet", "wheat"], "2027-09-01"), { from: "2027-06-03", to: "2027-07-03" });
+  assert.equal(plantingWindow(["wheat"], "2027-09-01"), null);
+  assert.equal(nextOpener("2026-12-18"), "2027-09-01");
+  assert.equal(nextOpener("2027-05-20"), "2027-09-01");
+});

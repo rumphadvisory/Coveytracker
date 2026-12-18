@@ -17,6 +17,7 @@ app/
   login/page.tsx        # Magic-link / code sign-in (signed-in users are sent to /home)
   admin/send/page.tsx   # Records a personal note as a coaching touch, then opens the admin's mail app
   admin/page.tsx        # Command center (platform admins only): overview, activity, map, coaching, accounts (+detail), users, trouble, questions, waitlist, admins
+  for/[slug]/page.tsx   # Public "Who it's for" pages (lib/useCases.ts): plantations, dove-clubs, preserves, public-land; home page cards
   beta/page.tsx         # Public beta tester signup (share link): pitch, beta offer, WaitlistForm tagged source "beta[:from]"
   help/page.tsx         # Public Help & FAQ (lib/faq.ts, searchable) + "Questions? Connect with us" (support_tickets)
                         #   FaqItem.video plays a short muted how-to clip from public/help/ (e.g. walk-a-strip.mp4 + poster)
@@ -187,7 +188,7 @@ tests/                  # node:test unit tests for lib/ logic
   `localTimestamp`, notes + "Weather: …" line, course from the outline it falls in). Scout's log excludes hunt marks.
 - Log hunt for an earlier date fetches that morning's weather (8 AM) via `fetchPastConditions`: forecast API with
   start/end_date for the last 6 days, archive API for older dates.
-- Public routes are `/`, `/login`, `/demo`, `/help`, `/beta`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);
+- Public routes are `/`, `/login`, `/demo`, `/help`, `/beta`, `/for/*`, `/auth/*` (lib/supabase/middleware.ts PUBLIC_PATHS);
   everything else requires sign-in and redirects to `/login?next=…`.
 - Invite-only accounts: Supabase "Before User Created" auth hook → `public.hook_invite_only(event)` allows a new email only
   if it has a property invite or a waitlist row with invited_at (command center → Invite). Existing users unaffected.
@@ -221,7 +222,8 @@ tests/                  # node:test unit tests for lib/ logic
   no fields → "Hunting doves this fall?" Feb–Jul (any time if game has dove; never if game is set without it; managers), setup
   unfinished → "Finish dove setup", all set Aug 10–Sep 6 → "Dove opener is close"; dismissed per id+year in localStorage
   `coveytracker:nudge-dismissed:*`. Setup opens on an intro (no fields yet), step 1 offers "From your map" (`mappedCandidates`:
-  outlined parcels/courses), Done shows a finish summary + next steps. Covey map layer "dove" draws field outlines + stand pins.
+  outlined parcels/courses), Done shows a finish summary + next steps. Each step has a closed "Why this matters" note;
+  Crops shows `plantingWindow(crops, nextOpener())` (Sep 1 default) and warns when planted too late. Covey map layer "dove" draws field outlines + stand pins.
 - Shooting preserves (migration 20261224; lib/preserve.ts): `properties.kind` 'preserve' is offered at setup and keeps the full
   land toolkit plus Hunt → Birds (`preserveOnly` nav item). `properties.preserve` jsonb = license (state, license_no, type,
   acres, expires_on, notes; managers edit on Birds → License). `bird_lots` (received: species, count, bought|raised, supplier

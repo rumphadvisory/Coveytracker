@@ -14,6 +14,8 @@ import {
   CROP_ORDER,
   CROPS,
   mappedCandidates,
+  nextOpener,
+  plantingWindow,
   PREP_PREFIX,
   parseFieldTable,
   prepPlan,
@@ -285,6 +287,10 @@ function FieldsStep({
     <section className="card space-y-3">
       <h2 className="h-section">Your dove fields</h2>
       <p className="text-sm text-bark">Add each field you hunt. Name and acres are enough to start; outlines, stands and crops come next.</p>
+      <Why>
+        Acres set how much seed and prep each field takes, and an outline lets the app match scouting, prep work and shoots to the
+        right field by where you stand. Fields you rest between hunts still belong here: their scouting shows when to bring them back.
+      </Why>
       <div className="flex flex-wrap gap-2">
         {(
           [
@@ -516,6 +522,11 @@ function StandsStep({ areas, busy, onUpdate }: { areas: HuntAreaRow[]; busy: boo
         How many guns each field holds. Enter a number, or drop numbered stand pins on the map so everyone knows where to set up. Outlining
         the field is optional.
       </p>
+      <Why>
+        Put stands where doves come in, along tree lines, fence rows, dead snags and power lines at the field edge, and space them far
+        enough apart that no gun shoots toward another. Numbered pins let you hand out stands on hunt day and give every guest the same
+        picture of where everyone is.
+      </Why>
       <ul className="divide-y divide-line rounded-xl border border-line">
         {areas.map((x) => (
           <li key={x.id} className={`flex items-center gap-2 px-3 py-2 text-sm ${x.id === a.id ? "bg-forest-light" : ""}`}>
@@ -627,6 +638,11 @@ function CropsStep({
         Pick what&apos;s planted and when. You&apos;ll see when each field should be ready, and the usual prep steps go on your work plan
         (Conserve → Habitat), where you can change dates or mark them done.
       </p>
+      <Why>
+        Work back from opening day: millet needs about 60–90 days to make seed, sunflowers and sorghum 90–110, corn 100–120. Mowing,
+        disking or burning strips of a planted crop puts seed on the ground for doves; scattering extra grain or seed is baiting.
+        Waterfowl rules are stricter, so check your state&apos;s regulations guide.
+      </Why>
       <ul className="space-y-2">
         {areas.map((a) => (
           <CropRow key={a.id} area={a} hasPrep={work.some((w) => w.area_id === a.id)} open={open === a.id} onOpen={() => setOpen(open === a.id ? null : a.id)} busy={busy} onSave={onSave} />
@@ -658,6 +674,9 @@ function CropRow({
   const today = todayISO();
   const win = readyWindow(crops, planted || null);
   const steps = planted ? prepPlan(crops, planted, burn) : [];
+  const opener = nextOpener(planted || today);
+  const plantWin = plantingWindow(crops, opener);
+  const late = !!plantWin && !!planted && planted > plantWin.to;
   const set = area.crops.length > 0 && !!area.planted_on;
 
   return (
@@ -706,6 +725,14 @@ function CropRow({
             </div>
           </div>
           {win && <p className="text-sm text-forest-dark">Seed should be ready {short(win.from)}–{short(win.to)}.</p>}
+          {plantWin && (
+            <p className={`text-xs ${late ? "rounded-lg bg-[#fdf3d0] p-2 text-[#5c4a12]" : "text-bark"}`}>
+              {late ? "May not make seed by " : "For a "}
+              {short(opener)}
+              {late ? `: planted after ${short(plantWin.to)}. It can still carry a later split.` : ` opener, plant ${short(plantWin.from)}–${short(plantWin.to)}.`}{" "}
+              Many states open dove season Sep 1; check yours.
+            </p>
+          )}
           {steps.length > 0 && (
             <label className="block rounded-xl bg-sand p-2 text-xs">
               <span className="flex items-center gap-2 font-semibold">
@@ -869,5 +896,18 @@ function Finish({ areas, work, onClose, onBack }: { areas: HuntAreaRow[]; work: 
         Go to the dove board <Icon name="arrow_forward" />
       </button>
     </div>
+  );
+}
+
+/** A short "why this matters" note under each step, closed by default so the step stays quick. */
+function Why({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="group rounded-xl bg-sand px-3 py-2 text-xs text-bark">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-forest-dark">
+        <Icon name="lightbulb" className="text-[16px]" /> Why this matters
+        <Icon name="expand_more" className="ml-auto text-[16px] transition group-open:rotate-180" />
+      </summary>
+      <p className="mt-1.5 leading-relaxed">{children}</p>
+    </details>
   );
 }
