@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import WaitlistForm from "@/components/WaitlistForm";
+import { USE_CASES } from "@/lib/useCases";
 
 export const metadata = {
   title: "CoveyTracker · Wild quail intelligence",
@@ -122,6 +123,30 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Who it's for */}
+        <section className="mx-auto max-w-5xl px-4 pb-12">
+          <h2 className="text-center font-display text-2xl">Who it&apos;s for</h2>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {USE_CASES.map((u) => (
+              <Link
+                key={u.slug}
+                href={`/for/${u.slug}`}
+                className="card flex items-start gap-3 hover:border-forest"
+              >
+                <Icon name={u.icon} className="text-3xl text-forest" />
+                <span className="min-w-0 flex-1">
+                  <span className="font-display text-lg">{u.title}</span>
+                  <span className="mt-0.5 block text-sm text-bark">{u.card}</span>
+                </span>
+                <Icon name="chevron_right" className="self-center text-bark" />
+              </Link>
+            ))}
+          </div>
+          <p className="mt-3 text-center text-sm text-bark">
+            Waterfowl and deer are next, built with our testers.
+          </p>
+        </section>
+
         {/* Features */}
         <section className="border-y border-line bg-white/60">
           <div className="mx-auto grid max-w-5xl gap-4 px-4 py-12 sm:grid-cols-2 lg:grid-cols-3">
@@ -189,6 +214,9 @@ export default function Home() {
           <span>© {new Date().getFullYear()} Rumph Advisory</span>
           <Link href="/demo" className="hover:underline">
             Demo
+          </Link>
+          <Link href="/for/dove-clubs" className="hover:underline">
+            Dove clubs
           </Link>
           <Link href="/help" className="hover:underline">
             Help &amp; FAQ

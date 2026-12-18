@@ -47,6 +47,19 @@ export function readyWindow(crops: readonly string[], plantedOn: string | null |
   return { from: addDays(plantedOn, min), to: addDays(plantedOn, max) };
 }
 
+/**
+ * Working back from opening day: plant between `from` (seed ready by the opener even for slow years) and `to` (the latest
+ * that can still make it). Slowest crop decides. Opener defaults to Sep 1, the usual dove opener; check your state's dates.
+ */
+export function plantingWindow(crops: readonly string[], opener: string): { from: string; to: string } | null {
+  const clocks = crops.map((c) => CROPS[c as CropId]?.days).filter((d): d is [number, number] => !!d);
+  if (!clocks.length) return null;
+  return { from: addDays(opener, -Math.max(...clocks.map((d) => d[1]))), to: addDays(opener, -Math.max(...clocks.map((d) => d[0]))) };
+}
+
+/** The next Sep 1 on or after a date (the planting date if set, else today). */
+export const nextOpener = (d: string) => (d.slice(5) <= "09-01" ? `${d.slice(0, 4)}-09-01` : `${Number(d.slice(0, 4)) + 1}-09-01`);
+
 /** "Ready Aug 20–Sep 9", "Ready now", "Ready in 12 days". */
 export function readyText(win: { from: string; to: string } | null, today: string): string {
   if (!win) return "";
