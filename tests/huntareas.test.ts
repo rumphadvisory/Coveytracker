@@ -47,3 +47,33 @@ test("scouting trend and setup progress", () => {
   assert.deepEqual(setupSteps([area]).map((x) => x.done), [true, true, false]);
   assert.deepEqual(setupSteps([]).map((x) => x.done), [false, false, false]);
 });
+
+const field = (over: Record<string, unknown> = {}) =>
+  ({ id: "a1", property_id: "p", kind: "dove_field", name: "Upper", acres: 4, boundary: null, lat: null, lng: null, crops: [], planted_on: null,
+     electric_fence: null, burn: null, stand_count: null, stands: [], hazards: [], notes: null, sort: 0, archived: false, created_by: null, created_at: "" , ...over }) as never;
+
+test("dove nudge follows the season and setup", async () => {
+  const { doveNudge } = await import("../lib/huntAreas.ts");
+  assert.equal(doveNudge({ areas: [], today: "2026-12-18", canManage: true })?.id, undefined);
+  assert.equal(doveNudge({ areas: [], today: "2027-03-02", canManage: true })?.title, "Hunting doves this fall?");
+  assert.equal(doveNudge({ areas: [], today: "2027-03-02", canManage: false }), null);
+  assert.equal(doveNudge({ areas: [], today: "2027-03-02", canManage: true, game: ["quail"] }), null);
+  assert.equal(doveNudge({ areas: [], today: "2026-12-18", canManage: true, game: ["quail", "dove"] })?.href, "/dove?setup=1");
+  assert.equal(doveNudge({ areas: [field()], today: "2027-03-02", canManage: true })?.href, "/dove?setup=stands");
+  const done = field({ stand_count: 5, crops: ["millet"], planted_on: "2027-05-20" });
+  assert.equal(doveNudge({ areas: [done], today: "2027-03-02", canManage: true }), null);
+  assert.equal(doveNudge({ areas: [done], today: "2027-08-20", canManage: false })?.id, "dove-opener:2027");
+});
+
+test("fields from parcels and courses already outlined", async () => {
+  const { mappedCandidates } = await import("../lib/huntAreas.ts");
+  const sq = (x: number) => [[[x, 33], [x + 0.002, 33], [x + 0.002, 33.002], [x, 33.002]]] as [number, number][][];
+  const r = mappedCandidates(
+    [{ name: "North tract", rings: sq(-84), id: "n1" }, { name: "Not drawn", rings: [] }],
+    [{ id: "c1", name: "Upper", boundary: [{ name: "Upper", rings: sq(-84.01) }] }, { id: "c2", name: "Bottom", boundary: [{ name: "x", rings: sq(-84.02) }] }],
+    [field()],
+  );
+  assert.deepEqual(r.map((c) => [c.key, c.name, c.from]), [["p:n1", "North tract", "parcel"], ["c:c2", "Bottom", "course"]]);
+  assert.ok(r[1].acres > 10 && r[1].acres < 13);
+  assert.equal(r[1].boundary[0].name, "Bottom");
+});

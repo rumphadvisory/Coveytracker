@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import GamePicker from "@/components/GamePicker";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -83,6 +84,7 @@ export default function Onboarding() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("kind");
   const [kind, setKind] = useState<PlaceKind>("property");
+  const [game, setGame] = useState<string[]>(["quail"]);
   // The kind the place was saved with (going back and changing it updates the place).
   const [savedKind, setSavedKind] = useState<PlaceKind>("property");
   const hunter = isHunterPlace({ kind });
@@ -199,6 +201,11 @@ export default function Onboarding() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hunter, sb]);
 
+  // Saved separately and best-effort, so setup still works before migration 20261227 (properties.game).
+  function saveGame(id: string) {
+    void sb.from("properties").update({ game }).eq("id", id).then(() => undefined, () => undefined);
+  }
+
   async function createProperty(e: React.FormEvent) {
     e.preventDefault();
     const bad = coordsError(values);
@@ -218,6 +225,7 @@ export default function Onboarding() {
         .eq("id", propertyId);
       setBusy(false);
       if (error) return setError(error.message);
+      saveGame(propertyId);
       setSavedKind(kind);
       return setStep("outline");
     }
@@ -237,6 +245,7 @@ export default function Onboarding() {
     setBusy(false);
     if (error) return setError(error.message);
     setPropertyId(data.id);
+    saveGame(data.id);
     setSavedKind(kind);
     setKennelName(
       hunter ? personalKennel(myName) : `${values.name.trim()} Kennel`,
@@ -434,6 +443,10 @@ export default function Onboarding() {
             namePlaceholder={hunter ? "Pine Ridge WMA" : undefined}
             nameLabel={hunter ? "Name of the place" : undefined}
           />
+          <div>
+            <span className="label">What do you hunt here?</span>
+            <GamePicker value={game} onChange={setGame} />
+          </div>
           <button
             className="btn-primary w-full"
             disabled={busy || !values.name.trim()}

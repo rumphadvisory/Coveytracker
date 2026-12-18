@@ -9,7 +9,8 @@ import OfflineMaps from "@/components/OfflineMaps";
 import { useProperty } from "@/components/PropertyProvider";
 import { CourseSelect, ErrorNote, OfflineNote, PageHeader } from "@/components/ui";
 import StreakCard from "@/components/StreakCard";
-import { useCounts, useDoveShoots, useHabitat, useMarks } from "@/components/useCounts";
+import { useCounts, useDoveShoots, useHabitat, useHuntAreas, useMarks } from "@/components/useCounts";
+import { CROPS, standCount } from "@/lib/huntAreas";
 import { useCachedQuery } from "@/components/useCachedQuery";
 import { useHunts } from "@/components/useHunts";
 import type { ExtraPoint, MapArea, MapTrack } from "@/components/MapView";
@@ -20,7 +21,7 @@ import { watchPosition, type Fix } from "@/lib/gps";
 import { HABITAT_KINDS, workAcres } from "@/lib/habitat";
 import { DEFAULT_LAYERS, LAYERS, inRange, parseLayers, rangeFor, type DateRange, type LayerKey, type Layers, type RangePreset } from "@/lib/layers";
 import { formatDate, todayISO } from "@/lib/seasons";
-import type { DogTrackRow } from "@/types/database";
+import type { DogTrackRow, HuntAreaRow } from "@/types/database";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
@@ -39,6 +40,11 @@ const RANGES: [RangePreset, string][] = [
   ["all", "All time"],
   ["custom", "Pick dates"],
 ];
+
+const DOVE_COLOR = "#e0a800";
+const STAND_COLOR = "#8a6d1f";
+const fieldLabel = (f: HuntAreaRow) =>
+  [f.name, f.crops.map((c) => CROPS[c as keyof typeof CROPS]?.label ?? c).join(" + "), standCount(f) ? `${standCount(f)} stands` : ""].filter(Boolean).join(" · ");
 
 export default function MapPage() {
   const { sb, property, courses, dogs, courseName, dogName } = useProperty();
@@ -78,6 +84,8 @@ export default function MapPage() {
   const { marks: loaded, error, offline, reload } = useMarks(ALL);
   const { counts } = useCounts(ALL);
   const { work } = useHabitat();
+  const { areas: doveFields } = useHuntAreas("dove_field");
+  const fields = doveFields ?? [];
   const { shoots: dove } = useDoveShoots();
   const { hunts } = useHunts(ALL);
   // Anything logged on the property counts toward the weekly record (shown under the map).
@@ -140,9 +148,15 @@ export default function MapPage() {
           kind: "work",
           dashed: w.status === "planned",
         });
+    // A field made from a course or parcel sits on it: its name is already labeled there.
+    const taken = new Set(out.map((a) => a.label.split(" · ")[0].trim().toLowerCase()));
+    if (layers.dove)
+      for (const f of fields)
+        if (f.boundary?.length)
+          out.push({ id: `dove:${f.id}`, label: fieldLabel(f), color: DOVE_COLOR, shapes: f.boundary, kind: "course", showLabel: !taken.has(f.name.trim().toLowerCase()) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [property, courses, layers, course, work, range]);
+  }, [property, courses, layers, course, work, range, doveFields]);
 
   const points = useMemo<ExtraPoint[]>(() => {
     const out: ExtraPoint[] = [];
@@ -166,9 +180,16 @@ export default function MapPage() {
           lines: [formatDate(c.date), courseName(c.course_id), `About ${c.estimated_birds} birds`],
           color: COUNT_COLOR,
         });
+    if (layers.dove)
+      for (const f of fields) {
+        for (const st of f.stands)
+          out.push({ id: `stand:${f.id}:${st.n}`, lat: st.lat, lng: st.lng, title: `${f.name} · Stand ${st.n}`, lines: [], color: STAND_COLOR });
+        if (!f.boundary?.length && !f.stands.length && f.lat != null && f.lng != null)
+          out.push({ id: `dove:${f.id}`, lat: f.lat, lng: f.lng, title: fieldLabel(f), lines: [], color: DOVE_COLOR });
+      }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layers, loaded, counts, range, course]);
+  }, [layers, loaded, counts, range, course, doveFields]);
 
   const tracks = useMemo<MapTrack[]>(() => {
     if (!layers.routes) return [];
@@ -194,6 +215,7 @@ export default function MapPage() {
     counts: shownCounts.length,
     scout: notes.length,
     game: sightings.length,
+    dove: fields.length,
   };
   const onCount = LAYERS.filter((l) => layers[l.key]).length;
 

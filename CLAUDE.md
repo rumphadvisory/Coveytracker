@@ -216,6 +216,12 @@ tests/                  # node:test unit tests for lib/ logic
   with area_id, notes "Dove prep: <step>", past dates saved done). Board cards: crop + ready, stands, next prep (Done), last scout +
   trend. Scout = gps_marks sighting species dove, category seen, birds, notes "<activity> · …", area_id. gps_marks / habitat_work /
   dove_shoots gained area_id (shoots match a field by name or spot). Merge moves hunt_areas; split leaves them.
+  Finding it (iteration 1.5): `properties.game` text[] (migration 20261227; quail/dove/ducks/deer, null = not asked) set in
+  onboarding (saved best-effort after insert) and Manage → Place (components/GamePicker PlaceGame). Home DoveNudge = `doveNudge()`:
+  no fields → "Hunting doves this fall?" Feb–Jul (any time if game has dove; never if game is set without it; managers), setup
+  unfinished → "Finish dove setup", all set Aug 10–Sep 6 → "Dove opener is close"; dismissed per id+year in localStorage
+  `coveytracker:nudge-dismissed:*`. Setup opens on an intro (no fields yet), step 1 offers "From your map" (`mappedCandidates`:
+  outlined parcels/courses), Done shows a finish summary + next steps. Covey map layer "dove" draws field outlines + stand pins.
 - Shooting preserves (migration 20261224; lib/preserve.ts): `properties.kind` 'preserve' is offered at setup and keeps the full
   land toolkit plus Hunt → Birds (`preserveOnly` nav item). `properties.preserve` jsonb = license (state, license_no, type,
   acres, expires_on, notes; managers edit on Birds → License). `bird_lots` (received: species, count, bought|raised, supplier

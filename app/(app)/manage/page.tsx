@@ -4,6 +4,7 @@ import SeasonSettings from "@/components/SeasonSettings";
 import ParcelsManager from "@/components/ParcelsManager";
 import CombineProperties from "@/components/CombineProperties";
 import NotificationPrefs from "@/components/NotificationPrefs";
+import { PlaceGame } from "@/components/GamePicker";
 import { isHunterPlace, placeKind, placeWords } from "@/lib/places";
 import { seasonForDate, todayISO } from "@/lib/seasons";
 import { useCallback, useEffect, useState } from "react";
@@ -489,6 +490,7 @@ export default function ManagePage() {
               <button className="btn-primary w-full">Save {words.place}</button>
             )}
           </form>
+          <PlaceGame />
           {hunter && (
             <p className="text-xs text-bark">
               Hunter mode: hunting and scouting tools only. Land management
@@ -528,6 +530,7 @@ export default function ManagePage() {
           </Section>
         </div>
 
+        <div id="team" className="scroll-mt-24">
         <Section title={words.Team} icon="group">
           <SupportAccessNotice compact />
           <ul className="divide-y divide-line">
@@ -646,6 +649,7 @@ export default function ManagePage() {
             </form>
           )}
         </Section>
+        </div>
 
         <div id="notifications" className="scroll-mt-24">
           <Section title="Notifications" icon="notifications">

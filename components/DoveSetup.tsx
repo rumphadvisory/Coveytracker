@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
 import { ErrorNote } from "./ui";
@@ -12,6 +13,7 @@ import { boundsCenter, shapeAcres, shapesBounds, totalAcres } from "@/lib/geo";
 import {
   CROP_ORDER,
   CROPS,
+  mappedCandidates,
   PREP_PREFIX,
   parseFieldTable,
   prepPlan,
@@ -66,6 +68,8 @@ export default function DoveSetup({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // A first-timer sees what they're about to build before step 1; "Done" ends on a summary with what to do next.
+  const [stage, setStage] = useState<"intro" | "steps" | "finish">(!areas.length && !start ? "intro" : "steps");
   const idx = STEPS.findIndex((s) => s.key === step);
 
   async function run(what: () => Promise<void>, done?: string) {
@@ -109,6 +113,9 @@ export default function DoveSetup({
       const { error } = await sb.from("hunt_areas").delete().eq("id", a.id);
       if (error) throw error;
     }, `${a.name} removed.`);
+
+  if (stage === "intro") return <Intro onStart={() => setStage("steps")} onClose={onClose} />;
+  if (stage === "finish") return <Finish areas={areas} work={work} onClose={onClose} onBack={() => setStage("steps")} />;
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-6">
@@ -197,7 +204,7 @@ export default function DoveSetup({
             Next: {STEPS[idx + 1].label} <Icon name="arrow_forward" />
           </button>
         ) : (
-          <button type="button" className="btn-primary flex-1" onClick={onClose}>
+          <button type="button" className="btn-primary flex-1" onClick={() => setStage("finish")}>
             <Icon name="check" /> Done
           </button>
         )}
@@ -222,7 +229,10 @@ function FieldsStep({
   onUpdate: (id: string, patch: Partial<HuntAreaRow>, done?: string) => void;
   onRemove: (a: HuntAreaRow) => void;
 }) {
-  const [how, setHow] = useState<"paste" | "one" | "file">(areas.length ? "one" : "paste");
+  const { property, courses } = useProperty();
+  const candidates = useMemo(() => mappedCandidates(property.boundary, courses, areas), [property.boundary, courses, areas]);
+  const [how, setHow] = useState<"map" | "paste" | "one" | "file">(candidates.length && !areas.length ? "map" : areas.length ? "one" : "paste");
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
   const [one, setOne] = useState({ name: "", acres: "" });
   const [fileMsg, setFileMsg] = useState<string | null>(null);
@@ -278,6 +288,7 @@ function FieldsStep({
       <div className="flex flex-wrap gap-2">
         {(
           [
+            ...(candidates.length || how === "map" ? ([["map", "map", "From your map"]] as const) : []),
             ["paste", "content_paste", "Paste a table"],
             ["one", "add", "Add one"],
             ["file", "upload_file", "Map file"],
@@ -288,6 +299,53 @@ function FieldsStep({
           </button>
         ))}
       </div>
+
+      {how === "map" && (
+        <div className="space-y-2">
+          <p className="text-xs text-bark">
+            Parcels and courses you&apos;ve already outlined. Tick the ones you shoot doves on; each comes in with its outline and acres.
+          </p>
+          {candidates.length ? (
+            <ul className="divide-y divide-line rounded-xl border border-line">
+              {candidates.map((c) => (
+                <li key={c.key}>
+                  <label className="flex items-center gap-2 px-3 py-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(c.key)}
+                      onChange={() =>
+                        setChosen((x) => {
+                          const n = new Set(x);
+                          if (n.has(c.key)) n.delete(c.key);
+                          else n.add(c.key);
+                          return n;
+                        })
+                      }
+                    />
+                    <span className="min-w-0 flex-1 font-semibold">{c.name}</span>
+                    <span className="text-xs text-bark">
+                      {c.from === "parcel" ? "Parcel" : "Course"} · {c.acres} ac
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-bark">Everything outlined is already a field.</p>
+          )}
+          <button
+            type="button"
+            className="btn-primary w-full"
+            disabled={busy || !chosen.size}
+            onClick={() => {
+              onAdd(candidates.filter((c) => chosen.has(c.key)).map((c) => ({ name: c.name, boundary: c.boundary, acres: c.acres, lat: c.lat, lng: c.lng })));
+              setChosen(new Set());
+            }}
+          >
+            <Icon name="playlist_add" /> Add {chosen.size || ""} field{chosen.size === 1 ? "" : "s"}
+          </button>
+        </div>
+      )}
 
       {how === "paste" && (
         <div className="space-y-2">
@@ -677,5 +735,139 @@ function CropRow({
         </div>
       )}
     </li>
+  );
+}
+
+// ── Before step 1, and after the last ────────────────────────────────────────
+
+function Intro({ onStart, onClose }: { onStart: () => void; onClose: () => void }) {
+  const what = [
+    ["grass", "Your fields", "Paste them from a spreadsheet, pick parcels you've already outlined, or add them one by one."],
+    ["location_on", "Stands", "How many guns each field holds, or numbered pins on the map so everyone knows where to set up."],
+    ["agriculture", "Crops & prep", "Planting dates tell you when seed is ready, and the usual burndown, mowing and strip work goes on the work plan."],
+  ] as const;
+  return (
+    <div className="mx-auto max-w-2xl space-y-3 pb-6">
+      <div className="flex items-center gap-2">
+        <Icon name="flutter_dash" className="text-2xl text-forest" />
+        <h1 className="h-page flex-1">Dove fields</h1>
+        <button type="button" className="btn-ghost min-h-0 px-2 py-1 text-sm" onClick={onClose}>
+          Not now
+        </button>
+      </div>
+      <section className="card space-y-3">
+        <p className="text-sm">
+          Set up the fields you shoot and the Dove page becomes your board: what&apos;s planted, when it&apos;s ready, the next prep job, and
+          what scouting shows on each field before a hunt.
+        </p>
+        <ol className="space-y-3">
+          {what.map(([icon, title, detail], i) => (
+            <li key={title} className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest-light text-forest">
+                <Icon name={icon} />
+              </span>
+              <span className="text-sm">
+                <span className="font-semibold">
+                  {i + 1}. {title}
+                </span>
+                <span className="block text-bark">{detail}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="rounded-xl border border-line bg-sand p-3 text-xs" aria-label="Example field card">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold">Upper field · 4 ac</span>
+            <span className="rounded-full bg-[#fdf3d0] px-2 py-0.5 font-semibold text-[#8a6d1f]">Millet</span>
+          </div>
+          <p className="mt-1 text-bark">Ready Aug 11–31 · 5 stands · Next: mow strips Aug 15</p>
+          <p className="text-bark">Scouted Aug 20: 60 doves, feeding · up 25%</p>
+        </div>
+        <p className="flex items-center gap-2 text-xs text-bark">
+          <Icon name="schedule" className="text-[16px]" /> About 5 minutes. If you keep a field spreadsheet, have it open. Each step saves as
+          you go; skip anything and come back later.
+        </p>
+      </section>
+      <button type="button" className="btn-primary w-full" onClick={onStart}>
+        Start with your fields <Icon name="arrow_forward" />
+      </button>
+    </div>
+  );
+}
+
+function Finish({ areas, work, onClose, onBack }: { areas: HuntAreaRow[]; work: HabitatWorkRow[]; onClose: () => void; onBack: () => void }) {
+  const ids = new Set(areas.map((a) => a.id));
+  const acres = areas.reduce((t, a) => t + (a.acres ?? 0), 0);
+  const stands = areas.reduce((t, a) => t + standCount(a), 0);
+  const prep = work.filter((w) => w.area_id && ids.has(w.area_id) && w.status === "planned").length;
+  const left = setupSteps(areas).filter((s) => !s.done);
+  const next = [
+    ["visibility", "Scout a field", "Tap Scout on a field card in the evening: doves seen and whether they're feeding or loafing.", null],
+    ["map", "See them on the Covey map", "Fields and stand pins sit with your parcels, courses and coveys.", "/map"],
+    ["group_add", "Invite your hunters", "Members see the fields and stands and can scout; owners and managers change them.", "/manage#team"],
+    ["help", "How dove fields work", "Help & FAQ.", "/help#dove-fields"],
+  ] as const;
+  return (
+    <div className="mx-auto max-w-2xl space-y-3 pb-6">
+      <div className="flex items-center gap-2">
+        <Icon name="check_circle" fill className="text-2xl text-forest" />
+        <h1 className="h-page flex-1">{left.length ? "Saved so far" : "Dove fields are set up"}</h1>
+      </div>
+      <section className="card grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+        {(
+          [
+            [areas.length, areas.length === 1 ? "field" : "fields"],
+            [+acres.toFixed(1), "acres"],
+            [stands, stands === 1 ? "stand" : "stands"],
+            [prep, "prep jobs planned"],
+          ] as const
+        ).map(([n, label]) => (
+          <div key={label}>
+            <div className="font-display text-2xl text-forest-dark">{n}</div>
+            <div className="text-xs text-bark">{label}</div>
+          </div>
+        ))}
+      </section>
+      {left.length > 0 && (
+        <p className="rounded-xl bg-[#fdf3d0] p-3 text-sm text-[#5c4a12]">
+          Still to do: {left.map((s) => s.label.toLowerCase()).join(", ")}. Home will remind you; or{" "}
+          <button type="button" className="font-semibold underline" onClick={onBack}>
+            go back now
+          </button>
+          .
+        </p>
+      )}
+      <section className="card space-y-1">
+        <h2 className="h-section">What&apos;s next</h2>
+        <ul className="divide-y divide-line">
+          {next.map(([icon, title, detail, href]) => {
+            const body = (
+              <>
+                <Icon name={icon} className="mt-0.5 text-forest" />
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="font-semibold">{title}</span>
+                  <span className="block text-bark">{detail}</span>
+                </span>
+                {href && <Icon name="chevron_right" className="text-bark" />}
+              </>
+            );
+            return (
+              <li key={title}>
+                {href ? (
+                  <Link href={href} className="flex items-start gap-3 py-2">
+                    {body}
+                  </Link>
+                ) : (
+                  <div className="flex items-start gap-3 py-2">{body}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <button type="button" className="btn-primary w-full" onClick={onClose}>
+        Go to the dove board <Icon name="arrow_forward" />
+      </button>
+    </div>
   );
 }

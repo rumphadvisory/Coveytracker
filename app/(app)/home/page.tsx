@@ -15,6 +15,7 @@ import FarmOverview from "@/components/FarmOverview";
 import { useCachedQuery } from "@/components/useCachedQuery";
 import { useCounts, useDoveShoots, useHabitat, useMarks } from "@/components/useCounts";
 import BetaOfferStrip from "@/components/BetaOfferStrip";
+import DoveNudge from "@/components/DoveNudge";
 import { useHunts } from "@/components/useHunts";
 import { ALL } from "@/lib/data";
 import { DEFAULT_HARVEST_RATE, harvestLine } from "@/lib/harvest";
@@ -230,6 +231,7 @@ export default function HomePage() {
       />
 
       <BetaOfferStrip dates={activityDates} seasonConfirmed={eff.confirmed} />
+      <DoveNudge />
 
       {/* Season status */}
       <section id="season" className="card space-y-2">

@@ -1,7 +1,8 @@
 // Hunt areas set up by the club itself (self-serve walkthrough): dove fields now, ponds and deer areas next.
 // Pure helpers: the field table a club pastes from its spreadsheet, crops and when a field is ready, the usual
 // prep steps from the planting date, scouting per field, and how far setup has got.
-import type { HabitatKind, HabitatWorkRow, GpsMarkRow, HuntAreaRow } from "../types/database.ts";
+import type { BoundaryShape, CourseRow, HabitatKind, HabitatWorkRow, GpsMarkRow, HuntAreaRow } from "../types/database.ts";
+import { boundsCenter, shapesBounds, totalAcres } from "./geo.ts";
 
 export const DAY = 86_400_000;
 
@@ -195,4 +196,97 @@ export function setupSteps(areas: readonly HuntAreaRow[]): SetupStep[] {
     { key: "stands", label: "Stands on each field", done: live.length > 0 && live.every((a) => standCount(a) > 0) },
     { key: "crops", label: "Crop and planting date", done: live.length > 0 && live.every((a) => a.crops.length > 0 && !!a.planted_on) },
   ];
+}
+
+// ── What a place hunts, and the Home nudge ───────────────────────────────────
+
+export type GameId = "quail" | "dove" | "ducks" | "deer";
+export const GAME: { id: GameId; label: string; icon: string; ready: boolean }[] = [
+  { id: "quail", label: "Quail", icon: "egg", ready: true },
+  { id: "dove", label: "Dove", icon: "flutter_dash", ready: true },
+  { id: "ducks", label: "Ducks", icon: "water", ready: false },
+  { id: "deer", label: "Deer", icon: "forest", ready: false },
+];
+
+export type DoveNudge = { id: string; icon: string; title: string; detail: string; href: string; cta: string };
+
+/**
+ * The one dove card Home shows, or null. Picked from the season and how far setup has got:
+ * - no fields yet: "Hunting doves this fall?" Feb–Jul (any time once the place says it hunts dove; never if it said it doesn't);
+ * - setup started but not finished: "Finish dove setup" with the next step;
+ * - all set, Aug 10 – Sep 6: "Dove opener is close" (go scout).
+ * Ids carry the year so a dismissal lasts one season.
+ */
+export function doveNudge({
+  areas,
+  today,
+  game,
+  canManage,
+}: {
+  areas: readonly HuntAreaRow[];
+  today: string;
+  game?: readonly string[] | null;
+  canManage: boolean;
+}): DoveNudge | null {
+  const year = today.slice(0, 4);
+  const md = today.slice(5, 10);
+  const live = areas.filter((a) => !a.archived && a.kind === "dove_field");
+  const says = game?.includes("dove");
+  if (!live.length) {
+    if (!canManage || (game?.length && !says)) return null;
+    if (!says && (md < "02-01" || md > "07-31")) return null;
+    return {
+      id: `dove-start:${year}`,
+      icon: "flutter_dash",
+      title: says ? "Set up your dove fields" : "Hunting doves this fall?",
+      detail: "Add your fields, stands and planting dates in about 5 minutes. Paste them from a spreadsheet if you keep one.",
+      href: "/dove?setup=1",
+      cta: "Start dove setup",
+    };
+  }
+  const next = setupSteps(live).find((s) => !s.done);
+  if (next && canManage)
+    return {
+      id: `dove-finish:${year}`,
+      icon: "checklist",
+      title: "Finish dove setup",
+      detail: `Next: ${next.label.toLowerCase()}.`,
+      href: `/dove?setup=${next.key}`,
+      cta: "Pick up where you left off",
+    };
+  if (md >= "08-10" && md <= "09-06")
+    return {
+      id: `dove-opener:${year}`,
+      icon: "visibility",
+      title: "Dove opener is close",
+      detail: `Scout your ${live.length === 1 ? "field" : `${live.length} fields`} in the evenings: where birds feed and loaf tells you where to put the guns.`,
+      href: "/dove",
+      cta: "Scout fields",
+    };
+  return null;
+}
+
+// ── Fields from land already on the map ──────────────────────────────────────
+
+export type MappedCandidate = { key: string; name: string; from: "parcel" | "course"; boundary: BoundaryShape[]; acres: number; lat: number; lng: number };
+
+/** Parcels and courses that already have an outline, offered as dove fields (skipping names already used). */
+export function mappedCandidates(
+  parcels: readonly BoundaryShape[] | null | undefined,
+  courses: readonly Pick<CourseRow, "id" | "name" | "boundary">[],
+  existing: readonly Pick<HuntAreaRow, "name">[],
+): MappedCandidate[] {
+  const taken = new Set(existing.map((a) => a.name.trim().toLowerCase()));
+  const out: MappedCandidate[] = [];
+  const add = (key: string, name: string, from: MappedCandidate["from"], shapes: BoundaryShape[]) => {
+    const drawn = shapes.filter((s) => s.rings.length && s.rings[0].length >= 3);
+    const b = shapesBounds(drawn);
+    if (!b || !name.trim() || taken.has(name.trim().toLowerCase())) return;
+    taken.add(name.trim().toLowerCase());
+    const c = boundsCenter(b);
+    out.push({ key, name: name.trim(), from, boundary: drawn.map((s) => ({ ...s, name: name.trim() })), acres: +totalAcres(drawn).toFixed(1), lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) });
+  };
+  (parcels ?? []).forEach((s, i) => add(`p:${s.id ?? i}`, s.name || `Parcel ${i + 1}`, "parcel", [s]));
+  for (const c of courses) add(`c:${c.id}`, c.name, "course", c.boundary ?? []);
+  return out;
 }
