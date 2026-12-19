@@ -1,5 +1,6 @@
 "use client";
 
+import { queuedRows } from "@/lib/outbox";
 import { useMemo } from "react";
 import { fetchBirdLots, fetchBirdReleases, fetchPreserveHunters, pendingLedger, fetchCounts, fetchDoveShoots, fetchHabitat, pendingDoveShoots, fetchMarks, pendingCounts, pendingHabitat, pendingMarks, withPending, type Pending } from "@/lib/data";
 import type { BirdLotRow, BirdReleaseRow, PreserveHunterRow, CoveyCountRow, DoveShootRow, GpsMarkRow, HabitatWorkRow, HuntAreaRow } from "@/types/database";
@@ -101,5 +102,14 @@ export function useHuntAreas(kind: HuntAreaRow["kind"]) {
     }
     return (data ?? []) as HuntAreaRow[];
   });
-  return { areas: q.data, error: q.error, offline: q.offline, reload: q.reload };
+  // Fields added at the field with no signal sit in the outbox until they upload.
+  const areas = useMemo<Pending<HuntAreaRow>[] | null>(() => {
+    if (!q.data) return null;
+    const queued = queuedRows<HuntAreaRow>(property.id, "hunt_areas")
+      .filter((a) => a.kind === kind)
+      .map((a) => ({ ...a, crops: a.crops ?? [], stands: a.stands ?? [], hazards: a.hazards ?? [], archived: a.archived ?? false, sort: a.sort ?? 999, created_at: a.created_at ?? new Date().toISOString(), _pending: true }));
+    return withPending(q.data, queued);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.data, q.bump, property.id, kind]);
+  return { areas, error: q.error, offline: q.offline, reload: q.reload };
 }

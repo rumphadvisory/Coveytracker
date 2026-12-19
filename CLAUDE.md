@@ -224,6 +224,12 @@ tests/                  # node:test unit tests for lib/ logic
   `coveytracker:nudge-dismissed:*`. Setup opens on an intro (no fields yet), step 1 offers "From your map" (`mappedCandidates`:
   outlined parcels/courses), Done shows a finish summary + next steps. Each step has a closed "Why this matters" note;
   Crops shows `plantingWindow(crops, nextOpener())` (Sep 1 default) and warns when planted too late. Covey map layer "dove" draws field outlines + stand pins.
+  Add a field on the spot (components/QuickField; Dove page "Add field" / empty state "Add a field now", /dove?add=1): name + tap
+  corners, walk the edge (acceptFix → simplifyPath + closeLoop, wake lock) or mark where I am; hunt_areas inserts go through the
+  outbox ("hunt_areas" OutboxTable; useHuntAreas merges queued rows, shown "Waiting to upload"). Field cards: "Log work" sheet
+  (FIELD_WORK: Fed, Feed all gone, Mowed, Disked, Burned, Planted, Sprayed, Other) → habitat_work done row with area_id, notes
+  "Dove work: <label>\n<detail>", created_at stamped (same-day order); prepStatus ignores these. `baitStatus()`: Fed with no later
+  "Feed all gone" = baited; gone → clear BAIT_DAYS (10, 50 CFR 20.21(i)) later; shown on the card and under Start a shoot's field.
 - Shooting preserves (migration 20261224; lib/preserve.ts): `properties.kind` 'preserve' is offered at setup and keeps the full
   land toolkit plus Hunt → Birds (`preserveOnly` nav item). `properties.preserve` jsonb = license (state, license_no, type,
   acres, expires_on, notes; managers edit on Birds → License). `bird_lots` (received: species, count, bought|raised, supplier

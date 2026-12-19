@@ -169,7 +169,8 @@ export function prepPlan(crops: readonly string[], plantedOn: string, burn: bool
 
 /** Prep work recorded for a field: what's done, and the next planned step. */
 export function prepStatus(work: readonly HabitatWorkRow[], areaId: string) {
-  const mine = work.filter((w) => w.area_id === areaId).sort((a, b) => a.date.localeCompare(b.date));
+  // Only the prep plan; work logged from the card ("Dove work: Fed") isn't a prep step.
+  const mine = work.filter((w) => w.area_id === areaId && !(w.notes ?? "").startsWith("Dove work: ")).sort((a, b) => a.date.localeCompare(b.date));
   const planned = mine.filter((w) => w.status === "planned");
   return { done: mine.length - planned.length, total: mine.length, next: planned[0] ?? null };
 }
@@ -302,4 +303,56 @@ export function mappedCandidates(
   (parcels ?? []).forEach((s, i) => add(`p:${s.id ?? i}`, s.name || `Parcel ${i + 1}`, "parcel", [s]));
   for (const c of courses) add(`c:${c.id}`, c.name, "course", c.boundary ?? []);
   return out;
+}
+
+// ── Work logged on a field (fed, mowed, burned…) and the bait clock ──────────
+
+export const WORK_PREFIX = "Dove work: ";
+
+export const FIELD_WORK: { id: string; label: string; icon: string; kind: HabitatKind; hint?: string }[] = [
+  { id: "fed", label: "Fed", icon: "grain", kind: "other", hint: "Grain or seed put out (how much, what)" },
+  { id: "feed_gone", label: "Feed all gone", icon: "check_circle", kind: "other", hint: "Every bit of grain eaten or cleaned up" },
+  { id: "mowed", label: "Mowed", icon: "agriculture", kind: "mow" },
+  { id: "disked", label: "Disked", icon: "landslide", kind: "disc" },
+  { id: "burned", label: "Burned", icon: "local_fire_department", kind: "burn" },
+  { id: "planted", label: "Planted", icon: "potted_plant", kind: "food_plot" },
+  { id: "sprayed", label: "Sprayed", icon: "sanitizer", kind: "herbicide" },
+  { id: "other", label: "Other", icon: "more_horiz", kind: "other" },
+];
+
+/** "Dove work: Fed\n50 lb milo" → "Fed"; prep rows ("Dove prep: Till") → "Till". */
+export const workLabel = (w: Pick<HabitatWorkRow, "notes">) => {
+  const first = (w.notes ?? "").split("\n")[0];
+  return first.startsWith(WORK_PREFIX) ? first.slice(WORK_PREFIX.length) : first.replace(PREP_PREFIX, "") || "Work";
+};
+export const workDetail = (w: Pick<HabitatWorkRow, "notes">) => (w.notes ?? "").split("\n").slice(1).join(" ").trim();
+
+/** Done work on one field, newest first (date, then when it was entered). */
+export function fieldWork(work: readonly HabitatWorkRow[], areaId: string): HabitatWorkRow[] {
+  return work
+    .filter((w) => w.area_id === areaId && w.status === "done")
+    .sort((a, b) => (a.date === b.date ? (b.created_at ?? "").localeCompare(a.created_at ?? "") : b.date.localeCompare(a.date)));
+}
+
+/** Days after the last feed is gone before doves may be hunted there (50 CFR 20.21(i)). States can be stricter. */
+export const BAIT_DAYS = 10;
+
+export type BaitStatus =
+  | { state: "baited"; fedOn: string }
+  | { state: "waiting"; goneOn: string; clearOn: string }
+  | { state: "clear"; clearOn: string };
+
+/**
+ * From the field's log: grain out and not logged gone → baited; logged gone → clear 10 days later.
+ * Null when the field has never been fed, or it cleared more than 30 days ago.
+ */
+export function baitStatus(work: readonly HabitatWorkRow[], areaId: string, today: string): BaitStatus | null {
+  const log = fieldWork(work, areaId);
+  const fed = log.find((w) => workLabel(w) === "Fed");
+  if (!fed) return null;
+  const gone = log.find((w) => workLabel(w) === "Feed all gone");
+  if (!gone || log.indexOf(gone) > log.indexOf(fed)) return { state: "baited", fedOn: fed.date };
+  const clearOn = addDays(gone.date, BAIT_DAYS);
+  if (today < clearOn) return { state: "waiting", goneOn: gone.date, clearOn };
+  return today <= addDays(clearOn, 30) ? { state: "clear", clearOn } : null;
 }

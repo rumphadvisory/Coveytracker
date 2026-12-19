@@ -131,7 +131,17 @@ export function kudosFor(ops: RecordedOp[], history: KudosHistory, today: string
   if (job) {
     const r = job.row;
     const kind = (str(r.kind) || "other") as HabitatKind;
-    const label = HABITAT_KINDS[kind]?.label ?? "Habitat work";
+    // Work logged from a dove field card: "Dove work: Fed\n50 lb milo".
+    const dove = str(r.notes).startsWith("Dove work: ") ? str(r.notes).split("\n")[0].slice("Dove work: ".length) : null;
+    if (dove === "Fed" || dove === "Feed all gone")
+      return pick(
+        dove === "Fed" ? "grain" : "check_circle",
+        `${dove === "Fed" ? "Feeding" : "Feed all gone"} recorded`,
+        null,
+        null,
+        dove === "Fed" ? "The field's card now shows it's baited until 10 days after the feed is gone." : "The field's card counts the 10 days until it's clear to hunt.",
+      );
+    const label = dove ?? HABITAT_KINDS[kind]?.label ?? "Habitat work";
     const planned = r.status === "planned";
     const acres = num(r.acres);
     const season = seasonOf(r as never);
