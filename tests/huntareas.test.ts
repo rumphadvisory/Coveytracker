@@ -86,3 +86,32 @@ test("planting window works back from the opener", async () => {
   assert.equal(nextOpener("2026-12-18"), "2027-09-01");
   assert.equal(nextOpener("2027-05-20"), "2027-09-01");
 });
+
+test("field work log and the 10-day bait clock", async () => {
+  const { baitStatus, workLabel, workDetail, fieldWork } = await import("../lib/huntAreas.ts");
+  const w = (date: string, notes: string, created = "") => ({ id: date + notes, area_id: "a1", status: "done", date, notes, created_at: created }) as never;
+  assert.equal(workLabel(w("2026-12-19", "Dove work: Fed\n50 lb milo")), "Fed");
+  assert.equal(workDetail(w("2026-12-19", "Dove work: Fed\n50 lb milo")), "50 lb milo");
+  assert.equal(workLabel(w("2026-06-01", "Dove prep: Till\nUpper")), "Till");
+  assert.equal(baitStatus([], "a1", "2026-12-19"), null);
+  const fed = w("2026-12-19", "Dove work: Fed\n50 lb milo");
+  assert.deepEqual(baitStatus([fed], "a1", "2026-12-20"), { state: "baited", fedOn: "2026-12-19" });
+  const gone = w("2026-12-28", "Dove work: Feed all gone");
+  assert.deepEqual(baitStatus([fed, gone], "a1", "2027-01-02"), { state: "waiting", goneOn: "2026-12-28", clearOn: "2027-01-07" });
+  assert.deepEqual(baitStatus([fed, gone], "a1", "2027-01-07"), { state: "clear", clearOn: "2027-01-07" });
+  assert.equal(baitStatus([fed, gone], "a1", "2027-03-01"), null);
+  // Fed again after it was gone: baited again. Same day: the later entry wins.
+  assert.equal(baitStatus([fed, gone, w("2027-01-03", "Dove work: Fed")], "a1", "2027-01-04")!.state, "baited");
+  const sameDay = [w("2026-12-19", "Dove work: Fed", "2026-12-19T10:00:00Z"), w("2026-12-19", "Dove work: Feed all gone", "2026-12-19T16:00:00Z")];
+  assert.equal(baitStatus(sameDay, "a1", "2026-12-20")!.state, "waiting");
+  assert.equal(fieldWork([w("2026-12-01", "x"), { ...(w("2026-12-05", "y") as object), status: "planned" } as never], "a1").length, 1);
+});
+
+test("work logged from a card is not a prep step", async () => {
+  const { prepStatus } = await import("../lib/huntAreas.ts");
+  const rows = [
+    { id: "1", area_id: "a1", status: "done", date: "2026-12-19", notes: "Dove work: Fed\n50 lb" },
+    { id: "2", area_id: "a1", status: "planned", date: "2027-05-01", notes: "Dove prep: Till\nUpper" },
+  ] as never;
+  assert.deepEqual(prepStatus(rows, "a1"), { done: 0, total: 1, next: (rows as never[])[1] });
+});

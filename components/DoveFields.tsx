@@ -5,7 +5,7 @@ import Icon from "./Icon";
 import { useProperty } from "./PropertyProvider";
 import { NumberField } from "./ui";
 import { getPosition } from "@/lib/gps";
-import { ACTIVITIES, CROPS, prepLabel, prepStatus, readyText, readyWindow, scoutSummary, setupSteps, short, standCount } from "@/lib/huntAreas";
+import { ACTIVITIES, BAIT_DAYS, CROPS, FIELD_WORK, WORK_PREFIX, baitStatus, fieldWork, prepLabel, prepStatus, readyText, readyWindow, scoutSummary, setupSteps, short, standCount, workDetail, workLabel } from "@/lib/huntAreas";
 import { enqueue, insertOp, updateOp } from "@/lib/outbox";
 import { seasonForDate, todayISO } from "@/lib/seasons";
 import type { GpsMarkRow, HabitatWorkRow, HuntAreaRow } from "@/types/database";
@@ -22,15 +22,19 @@ export default function DoveFields({
   work,
   marks,
   onSetup,
+  onAdd,
 }: {
-  areas: HuntAreaRow[];
+  areas: (HuntAreaRow & { _pending?: boolean })[];
   work: HabitatWorkRow[];
   marks: GpsMarkRow[];
   onSetup: (step?: "fields" | "stands" | "crops") => void;
+  /** Add one field on the spot (name + draw, walk or mark where you are). */
+  onAdd: () => void;
 }) {
   const { property, canManage } = useProperty();
   const [scout, setScout] = useState<null | { area: HuntAreaRow; birds: number; activity: string; note: string; saving: boolean }>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const [log, setLog] = useState<null | { area: HuntAreaRow; action: string; detail: string; date: string }>(null);
   const today = todayISO();
   const steps = setupSteps(areas);
   const next = steps.find((s) => !s.done);
@@ -54,9 +58,15 @@ export default function DoveFields({
           </li>
         </ol>
         {canManage ? (
-          <button type="button" className="btn-primary w-full" onClick={() => onSetup("fields")}>
-            <Icon name="play_arrow" /> Start setup
-          </button>
+          <div className="space-y-2">
+            <button type="button" className="btn-primary w-full" onClick={onAdd}>
+              <Icon name="add_location_alt" /> Add a field now
+            </button>
+            <p className="text-center text-xs text-bark">Standing in it? Name it and tap its corners or walk the edge.</p>
+            <button type="button" className="btn-secondary w-full" onClick={() => onSetup("fields")}>
+              <Icon name="playlist_add" /> Set up several fields
+            </button>
+          </div>
         ) : (
           <p className="text-xs text-bark">An owner or manager of {property.name} sets up the fields.</p>
         )}
@@ -114,6 +124,35 @@ export default function DoveFields({
     setFlash(`${scout.birds} dove${scout.birds === 1 ? "" : "s"} on ${a.name} recorded.`);
   }
 
+  function saveWork() {
+    if (!log) return;
+    const a = log.area;
+    const act = FIELD_WORK.find((x) => x.id === log.action) ?? FIELD_WORK[FIELD_WORK.length - 1];
+    const date = log.date > today ? today : log.date;
+    enqueue(
+      property.id,
+      insertOp(property.id, "habitat_work", {
+        id: crypto.randomUUID(),
+        property_id: property.id,
+        date,
+        season: seasonForDate(date),
+        kind: act.kind,
+        status: "done",
+        acres: log.action === "fed" || log.action === "feed_gone" ? null : (a.acres ?? null),
+        area: a.boundary?.length ? a.boundary : null,
+        lat: a.lat,
+        lng: a.lng,
+        parcel_id: null,
+        course_id: null,
+        area_id: a.id,
+        // Same-day "Fed" then "Feed all gone" are told apart by when they were entered.
+        created_at: new Date().toISOString(),
+        notes: `${WORK_PREFIX}${act.label}${log.detail.trim() ? `\n${log.detail.trim()}` : ""}`,
+      }),
+    );
+    setLog(null); // the Kudos note confirms it
+  }
+
   function markDone(w: HabitatWorkRow) {
     const date = w.date > today ? today : w.date;
     enqueue(property.id, updateOp(property.id, "habitat_work", [w.id], { status: "done", date, season: seasonForDate(date) }));
@@ -130,9 +169,14 @@ export default function DoveFields({
           {totalStands ? ` · ${totalStands} stands` : ""}
         </span>
         {canManage && (
-          <button type="button" className="btn-ghost min-h-0 px-2 py-1 text-xs" onClick={() => onSetup()}>
-            <Icon name="tune" className="text-[16px]" /> Set up
-          </button>
+          <>
+            <button type="button" className="btn-ghost min-h-0 px-2 py-1 text-xs" onClick={onAdd}>
+              <Icon name="add" className="text-[16px]" /> Add field
+            </button>
+            <button type="button" className="btn-ghost min-h-0 px-2 py-1 text-xs" onClick={() => onSetup()}>
+              <Icon name="tune" className="text-[16px]" /> Set up
+            </button>
+          </>
         )}
       </div>
       {next && canManage && (
@@ -159,15 +203,24 @@ export default function DoveFields({
             <article key={a.id} className="card space-y-2 p-3">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-display text-lg leading-tight">{a.name}</h3>
+                  <h3 className="font-display text-lg leading-tight">
+                    {a.name}
+                    {a._pending && <span className="ml-2 align-middle text-xs font-normal text-amber-800">Waiting to upload</span>}
+                  </h3>
                   <div className="text-xs text-bark">
                     {[a.acres != null ? `${a.acres} ac` : null, stands ? `${stands} stand${stands === 1 ? "" : "s"}` : null, a.electric_fence ? "electric fence" : null].filter(Boolean).join(" · ") || "No details yet"}
                   </div>
                 </div>
-                <button type="button" className="btn-secondary min-h-0 px-3 py-1.5 text-sm" onClick={() => setScout({ area: a, birds: 0, activity: "feeding", note: "", saving: false })}>
-                  <Icon name="visibility" className="text-[18px]" /> Scout
-                </button>
+                <div className="flex flex-col gap-1.5">
+                  <button type="button" className="btn-secondary min-h-0 px-3 py-1.5 text-sm" onClick={() => setScout({ area: a, birds: 0, activity: "feeding", note: "", saving: false })}>
+                    <Icon name="visibility" className="text-[18px]" /> Scout
+                  </button>
+                  <button type="button" className="btn-secondary min-h-0 px-3 py-1.5 text-sm" onClick={() => setLog({ area: a, action: "fed", detail: "", date: today })}>
+                    <Icon name="edit_note" className="text-[18px]" /> Log work
+                  </button>
+                </div>
               </div>
+              <BaitLine work={work} areaId={a.id} today={today} />
               {a.crops.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   {a.crops.map((c) => (
@@ -194,9 +247,24 @@ export default function DoveFields({
               ) : prep.total > 0 ? (
                 <div className="text-xs text-forest-dark">
                   <Icon name="check_circle" className="mr-1 align-middle text-[16px]" />
-                  Prep done ({prep.total} steps)
+                  Prep done ({prep.total} step{prep.total === 1 ? "" : "s"})
                 </div>
               ) : null}
+              {fieldWork(work, a.id).length > 0 && (
+                <ul className="space-y-0.5 text-xs text-bark">
+                  {fieldWork(work, a.id)
+                    .slice(0, 3)
+                    .map((w) => (
+                      <li key={w.id} className="flex gap-1.5">
+                        <Icon name="history" className="text-[16px]" />
+                        <span>
+                          {short(w.date)} · <strong className="text-ink">{workLabel(w)}</strong>
+                          {workDetail(w) && !w.notes?.startsWith("Dove prep") ? ` · ${workDetail(w)}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              )}
               <div className="flex items-center gap-1.5 text-xs text-bark">
                 <Icon name="flutter_dash" className="text-[16px]" />
                 {sc.last ? (
@@ -213,6 +281,52 @@ export default function DoveFields({
           );
         })}
       </div>
+
+      {log && (
+        <div className="fixed inset-0 z-[1100] flex items-end bg-black/40" onClick={() => setLog(null)}>
+          <div className="max-h-[92vh] w-full space-y-3 overflow-y-auto rounded-t-3xl bg-white p-5" style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center">
+              <h2 className="h-section">Work on {log.area.name}</h2>
+              <button className="ml-auto p-1 text-bark" onClick={() => setLog(null)} aria-label="Close">
+                <Icon name="close" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {FIELD_WORK.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold ${log.action === x.id ? "border-forest bg-forest-light text-forest-dark" : "border-line"}`}
+                  onClick={() => setLog({ ...log, action: x.id })}
+                >
+                  <Icon name={x.icon} className="text-[20px]" /> {x.label}
+                </button>
+              ))}
+            </div>
+            {(log.action === "fed" || log.action === "feed_gone") && (
+              <p className="rounded-xl bg-[#fdf3d0] p-2 text-xs text-[#5c4a12]">
+                Federal rule: no dove hunting over grain or seed that was put out, and the field stays off limits until {BAIT_DAYS} days after
+                every bit of it is gone. Your state may be stricter. Log &quot;Feed all gone&quot; when it is, and the card counts the days.
+              </p>
+            )}
+            <input
+              className="input"
+              placeholder={FIELD_WORK.find((x) => x.id === log.action)?.hint ?? "Details (optional)"}
+              value={log.detail}
+              onChange={(e) => setLog({ ...log, detail: e.target.value })}
+              aria-label="Details"
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-bark">Date</span>
+              <input type="date" className="input w-auto py-1.5" max={today} value={log.date} onChange={(e) => setLog({ ...log, date: e.target.value || today })} />
+            </label>
+            <button type="button" className="btn-primary h-12 w-full" onClick={saveWork}>
+              <Icon name="check" /> Save {FIELD_WORK.find((x) => x.id === log.action)?.label.toLowerCase()}
+            </button>
+            <p className="text-center text-xs text-bark">Saves on this phone and uploads when there&apos;s signal. It also shows in Conserve → Habitat.</p>
+          </div>
+        </div>
+      )}
 
       {scout && (
         <div className="fixed inset-0 z-[1100] flex items-end bg-black/40" onClick={() => setScout(null)}>
@@ -240,5 +354,34 @@ export default function DoveFields({
         </div>
       )}
     </section>
+  );
+}
+
+/** The 10-day bait clock on a field card, from its own work log. */
+function BaitLine({ work, areaId, today }: { work: HabitatWorkRow[]; areaId: string; today: string }) {
+  const b = baitStatus(work, areaId, today);
+  if (!b) return null;
+  if (b.state === "clear")
+    return (
+      <p className="flex items-center gap-1.5 text-xs text-forest-dark">
+        <Icon name="verified" className="text-[16px]" /> Clear of feed since {short(b.clearOn)} ({BAIT_DAYS} days after it was gone)
+      </p>
+    );
+  return (
+    <p className="flex items-start gap-1.5 rounded-lg bg-[#fdf3d0] px-2 py-1.5 text-xs text-[#5c4a12]">
+      <Icon name="block" className="text-[16px]" />
+      <span>
+        {b.state === "baited" ? (
+          <>
+            <strong>Grain out since {short(b.fedOn)}.</strong> No dove hunting here until {BAIT_DAYS} days after it&apos;s all gone. Log &quot;Feed all
+            gone&quot; when it is.
+          </>
+        ) : (
+          <>
+            <strong>Not huntable until {short(b.clearOn)}.</strong> Feed gone {short(b.goneOn)}; {BAIT_DAYS} days must pass.
+          </>
+        )}
+      </span>
+    </p>
   );
 }

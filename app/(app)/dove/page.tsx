@@ -8,6 +8,8 @@ import { useOutbox } from "@/components/QueueSync";
 import { ErrorNote, OfflineNote, PageHeader } from "@/components/ui";
 import DoveFields from "@/components/DoveFields";
 import DoveSetup from "@/components/DoveSetup";
+import QuickField from "@/components/QuickField";
+import { BAIT_DAYS, baitStatus, short } from "@/lib/huntAreas";
 import { useDoveShoots, useHabitat, useHuntAreas, useMarks } from "@/components/useCounts";
 import { errorMessage } from "@/lib/data";
 import {
@@ -111,7 +113,9 @@ export default function DovePage() {
   const { work } = useHabitat();
   const { marks } = useMarks(season);
   const [setup, setSetup] = useState<null | "fields" | "stands" | "crops" | "auto">(null);
+  const [adding, setAdding] = useState(false);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("add")) setAdding(true);
     const q = new URLSearchParams(window.location.search).get("setup");
     if (q) setSetup(q === "fields" || q === "stands" || q === "crops" ? q : "auto");
   }, []);
@@ -447,6 +451,24 @@ export default function DovePage() {
     );
   }
 
+  // ---- Add one field on the spot -------------------------------------------------------------------
+  if (adding && canManage)
+    return (
+      <QuickField
+        areas={areas}
+        onClose={() => {
+          setAdding(false);
+          if (window.location.search.includes("add")) window.history.replaceState(null, "", "/dove");
+        }}
+        onSaved={(name) => {
+          setAdding(false);
+          if (window.location.search.includes("add")) window.history.replaceState(null, "", "/dove");
+          setFlash(`${name} added. Tap Log work or Scout on its card.`);
+          setTimeout(() => setFlash(null), 4000);
+        }}
+      />
+    );
+
   // ---- Setup walkthrough --------------------------------------------------------------------------
   if (setup && canManage)
     return (
@@ -476,7 +498,7 @@ export default function DovePage() {
         </div>
       )}
 
-      {areaRows && <DoveFields areas={areas} work={work ?? []} marks={marks ?? []} onSetup={(step) => setSetup(step ?? "auto")} />}
+      {areaRows && <DoveFields areas={areas} work={work ?? []} marks={marks ?? []} onSetup={(step) => setSetup(step ?? "auto")} onAdd={() => setAdding(true)} />}
 
       <section className="card space-y-3">
         <h2 className="h-section flex items-center gap-2">
@@ -502,6 +524,20 @@ export default function DovePage() {
               ))}
             </datalist>
           </div>
+          {(() => {
+            // Logged feed on the chosen field: say so before anyone starts shooting.
+            const a = areas.find((x) => x.name.trim().toLowerCase() === field.trim().toLowerCase());
+            const b = a && baitStatus(work ?? [], a.id, todayISO());
+            if (!b || b.state === "clear") return null;
+            return (
+              <p className="col-span-2 flex items-start gap-1.5 rounded-lg bg-[#fdf3d0] px-2 py-1.5 text-xs text-[#5c4a12]">
+                <Icon name="block" className="text-[16px]" />
+                {b.state === "baited"
+                  ? `Feed was logged on ${a!.name} (${short(b.fedOn)}) and not marked gone. No dove hunting until ${BAIT_DAYS} days after it's all gone.`
+                  : `${a!.name} isn't clear of feed until ${short(b.clearOn)}.`}
+              </p>
+            );
+          })()}
           <div>
             <span className="label">Guns</span>
             <div className="flex items-center gap-1">
