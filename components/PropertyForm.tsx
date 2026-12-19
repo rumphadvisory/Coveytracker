@@ -182,7 +182,7 @@ export default function PropertyFields({
           className="input"
           required
           disabled={disabled}
-          placeholder={namePlaceholder ?? "Longleaf Plantation"}
+          placeholder={namePlaceholder ?? "Tallow Creek Plantation"}
           value={values.name}
           onChange={(e) => onChange({ ...values, name: e.target.value })}
         />
